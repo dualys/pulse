@@ -155,6 +155,7 @@ int main() {
         wave.has_explicit_targets = true;
         wave.targets = {"web1", "web1"};
         wave.sequences.push_back({{{"   ", {4, 5}}}});
+        wave.sequences.push_back({});
         plan.waves.push_back(wave);
 
         const auto validation = pulse::plan::validate_structure(plan);
