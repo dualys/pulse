@@ -140,26 +140,54 @@ std::vector<Token> lex_line(std::string_view line, std::size_t line_number,
 bool valid_target(std::string_view target) {
     if (target.empty() || target.front() == '-') return false;
 
+    // Pulse groups use exactly one leading '@'. They are not SSH destinations.
     if (target.front() == '@') {
         target.remove_prefix(1);
         if (target.empty()) return false;
+        for (char c : target) {
+            const auto u = static_cast<unsigned char>(c);
+            if (!(std::isalnum(u) || c == '_' || c == '-' || c == '.')) return false;
+        }
+        return true;
     }
 
-    // Accept common OpenSSH destination forms: alias, user@host,
-    // host:port-like names, and bracketed IPv6 literals. Actual resolution
-    // and reachability are deliberately left to the configuration validator.
-    for (char c : target) {
-        const auto u = static_cast<unsigned char>(c);
-        if (!(std::isalnum(u) || c == '_' || c == '-' || c == '.' ||
-              c == '@' || c == ':' || c == '[' || c == ']')) {
-            return false;
+    // SSH destination: alias/hostname, user@hostname, or user@[IPv6].
+    const auto first_at = target.find('@');
+    if (first_at != std::string_view::npos &&
+        target.find('@', first_at + 1) != std::string_view::npos) return false;
+
+    const std::string_view host = first_at == std::string_view::npos
+                                      ? target : target.substr(first_at + 1);
+    if (host.empty()) return false;
+
+    if (first_at != std::string_view::npos) {
+        const auto user = target.substr(0, first_at);
+        if (user.empty()) return false;
+        for (char c : user) {
+            const auto u = static_cast<unsigned char>(c);
+            if (!(std::isalnum(u) || c == '_' || c == '-')) return false;
         }
     }
 
-    const auto first_at = target.find('@');
-    if (first_at != std::string_view::npos &&
-        target.find('@', first_at + 1) != std::string_view::npos) {
-        return false;
+    // Brackets are reserved for a complete IPv6 literal; reject unbalanced,
+    // nested, or partially bracketed host names before SSH sees them.
+    if (host.front() == '[') {
+        if (host.size() < 3 || host.back() != ']') return false;
+        for (std::size_t i = 1; i + 1 < host.size(); ++i) {
+            const char c = host[i];
+            const auto u = static_cast<unsigned char>(c);
+            if (!(std::isxdigit(u) || c == ':' || c == '.')) return false;
+        }
+        return host.find('[', 1) == std::string_view::npos &&
+               host.find(']') == host.size() - 1;
+    }
+
+    if (host.find('[') != std::string_view::npos ||
+        host.find(']') != std::string_view::npos) return false;
+
+    for (char c : host) {
+        const auto u = static_cast<unsigned char>(c);
+        if (!(std::isalnum(u) || c == '_' || c == '-' || c == '.')) return false;
     }
     return true;
 }
@@ -181,12 +209,14 @@ void parse_targets(const Token& token, Wave& wave,
         const std::string target =
             trim(std::string_view(token.text).substr(begin, end - begin));
 
+        const SourceLocation target_location{
+            token.location.line, token.location.column + 3 + begin};
         if (!valid_target(target)) {
-            add_error(errors, token.location,
+            add_error(errors, target_location,
                       "invalid or empty machine target in target list");
         } else if (std::find(wave.targets.begin(), wave.targets.end(), target) !=
                    wave.targets.end()) {
-            add_error(errors, token.location,
+            add_error(errors, target_location,
                       "duplicate machine target '" + target + "'");
         } else {
             wave.targets.push_back(target);
