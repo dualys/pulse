@@ -72,6 +72,27 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+## Documentation
+
+Pulse uses Doxygen to generate HTML documentation and section 1 man pages.
+Doxygen is an optional development dependency; it is not required to build Pulse.
+
+On Arch Linux:
+
+```sh
+sudo pacman -S doxygen
+cmake -S . -B build
+cmake --build build --target pulse-docs
+```
+
+Generated files are written to `docs/generated/html` and `docs/generated/man`.
+Open `docs/generated/html/index.html` in a browser. The generated manual page
+can be read with:
+
+```sh
+man -l docs/generated/man/man1/pulse.1
+```
+
 ## État du développement
 
 La première étape implémente le modèle de plan et le parser de fichiers. Les transports, sessions shell, orchestrateur et interface viendront ensuite.
