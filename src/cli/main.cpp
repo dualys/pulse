@@ -21,12 +21,12 @@ namespace {
     int check_file(const std::string &path) {
         std::error_code status_error;
         if (std::filesystem::is_directory(path, status_error)) {
-            std::cerr << "pulse: input path is a directory '" << path << "'\\n";
+            std::cerr << "pulse: input path is a directory '" << path << "'\n";
             return 2;
         }
         if (status_error) {
             std::cerr << "pulse: cannot inspect '" << path << "': "
-                    << status_error.message() << '\\n';
+                    << status_error.message() << '\n';
             return 2;
         }
 
