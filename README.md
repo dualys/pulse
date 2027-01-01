@@ -42,12 +42,16 @@ Une cible peut être un alias SSH ou un groupe Pulse préfixé par `@`, par exem
 
 Le document complet doit être analysé et validé avant toute exécution ou connexion. Une erreur de syntaxe invalide le plan entier : aucune exécution partielle n'est autorisée.
 
-Commandes CLI prévues :
+Commande CLI disponible :
 
 ```sh
 pulse check deploy.pulse
-pulse exec -f deploy.pulse
 ```
+
+Cette commande analyse le fichier, affiche les diagnostics avec leurs positions
+et résume le nombre de vagues, séquences et commandes. Elle ne lance jamais
+les commandes du plan. La commande `pulse exec -f` reste prévue, mais n'est
+pas encore implémentée.
 
 Le parser de la première étape est une bibliothèque C++ indépendante. Il ne lance aucune commande et ne résout pas les alias de machines.
 
