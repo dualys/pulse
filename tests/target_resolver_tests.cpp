@@ -49,6 +49,50 @@ int main() {
             resolved.waves[3].targets[0].name == "db1",
             "group and direct targets can be combined");
 
+    const auto ordered_groups_plan = pulse::plan::parse(
+        "uptime <<< @production, @database\n");
+    require(ordered_groups_plan.ok(), "multiple group references parse in one wave");
+    const auto ordered_groups = pulse::target::resolve(ordered_groups_plan.plan, config.config);
+    require(ordered_groups.ok(), "multiple groups resolve in one wave");
+    require(ordered_groups.waves[0].targets.size() == 3 &&
+            ordered_groups.waves[0].targets[0].name == "web1" &&
+            ordered_groups.waves[0].targets[1].name == "web2" &&
+            ordered_groups.waves[0].targets[2].name == "db1",
+            "group expansion preserves declaration and member order");
+
+    const auto qualified_plan = pulse::plan::parse(
+        "uptime <<< deploy@web1, admin@[2001:db8::1]\n");
+    require(qualified_plan.ok(), "user-qualified and IPv6 destinations parse");
+    const auto qualified = pulse::target::resolve(qualified_plan.plan, config.config);
+    require(qualified.ok() && qualified.waves[0].targets.size() == 2 &&
+            qualified.waves[0].targets[0].name == "deploy@web1" &&
+            qualified.waves[0].targets[1].name == "admin@[2001:db8::1]",
+            "user-qualified and IPv6 destinations resolve without rewriting");
+
+    pulse::plan::ExecutionPlan repeated_group_plan;
+    pulse::plan::Wave repeated_group_wave;
+    repeated_group_wave.has_explicit_targets = true;
+    repeated_group_wave.targets = {"@production", "@production"};
+    repeated_group_plan.waves.push_back(repeated_group_wave);
+    require(!pulse::target::resolve(repeated_group_plan, config.config).ok(),
+            "duplicate group references are rejected after expansion");
+
+    pulse::config::Config manually_empty_group;
+    manually_empty_group.groups.push_back({"empty", {}});
+    const auto empty_group_plan = pulse::plan::parse("uptime <<< @empty\n");
+    require(empty_group_plan.ok(), "empty group reference parses");
+    require(!pulse::target::resolve(empty_group_plan.plan, manually_empty_group).ok(),
+            "a group with no members cannot resolve a wave");
+
+    const auto later_failure_plan = pulse::plan::parse(
+        "uptime <<< web1\n"
+        "uptime <<< @missing\n");
+    require(later_failure_plan.ok(), "a later unknown group is a resolution error");
+    const auto later_failure = pulse::target::resolve(later_failure_plan.plan, config.config);
+    require(!later_failure.ok(), "failure in a later wave rejects resolution");
+    require(later_failure.waves.empty(),
+            "resolution failure returns no partial waves from earlier successes");
+
     const auto unknown = pulse::plan::parse("uptime <<< @missing\n");
     require(unknown.ok(), "unknown group remains a semantic resolution error");
     require(!pulse::target::resolve(unknown.plan, config.config).ok(),

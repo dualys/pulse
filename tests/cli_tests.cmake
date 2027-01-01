@@ -5,6 +5,14 @@ endif ()
 string(RANDOM LENGTH 16 ALPHABET 0123456789abcdef test_id)
 set(TEST_DIRECTORY "${TEST_DIRECTORY}/${test_id}")
 file(MAKE_DIRECTORY "${TEST_DIRECTORY}")
+set(home_directory "${TEST_DIRECTORY}/isolated home")
+set(ssh_probe_directory "${TEST_DIRECTORY}/command probes")
+set(ssh_marker "${TEST_DIRECTORY}/ssh was invoked")
+file(MAKE_DIRECTORY "${home_directory}" "${ssh_probe_directory}")
+file(WRITE "${ssh_probe_directory}/ssh"
+        "#!/bin/sh\nprintf '%s' invoked > \"${ssh_marker}\"\n")
+file(CHMOD "${ssh_probe_directory}/ssh"
+        PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
 set(valid_file "${TEST_DIRECTORY}/valid.pulse")
 set(invalid_file "${TEST_DIRECTORY}/invalid.pulse")
 set(empty_file "${TEST_DIRECTORY}/empty.pulse")
@@ -20,7 +28,10 @@ file(MAKE_DIRECTORY "${directory_file}")
 
 function(expect_run label expected_status expected_output expected_error)
     execute_process(
-            COMMAND "${PULSE_EXECUTABLE}" ${ARGN}
+            COMMAND "${CMAKE_COMMAND}" -E env
+                    "HOME=${home_directory}"
+                    "PATH=${ssh_probe_directory}:$ENV{PATH}"
+                    "${PULSE_EXECUTABLE}" ${ARGN}
             RESULT_VARIABLE actual_status
             OUTPUT_VARIABLE output
             ERROR_VARIABLE error
@@ -65,4 +76,7 @@ expect_run("duplicate check option" 2 "" "Usage:" -c "${valid_file}" -c "${valid
 
 if (EXISTS "${marker_file}")
     message(FATAL_ERROR "check command executed a plan command")
+endif ()
+if (EXISTS "${ssh_marker}")
+    message(FATAL_ERROR "check command attempted to invoke SSH")
 endif ()

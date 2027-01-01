@@ -44,9 +44,15 @@ if (PULSE_BUILD_TESTS)
     target_link_libraries(pulse_target_tests PRIVATE pulse_targets)
     add_test(NAME pulse_target_tests COMMAND pulse_target_tests)
 
+    add_executable(pulse_config_loader_tests tests/config_loader_tests.cpp)
+    target_link_libraries(pulse_config_loader_tests PRIVATE pulse_targets)
+    target_compile_features(pulse_config_loader_tests PRIVATE cxx_std_20)
+    add_test(NAME pulse_config_loader_tests COMMAND pulse_config_loader_tests)
+
     if (CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
         target_compile_options(pulse_plan_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
         target_compile_options(pulse_target_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        target_compile_options(pulse_config_loader_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
     endif ()
 
     add_test(NAME pulse_cli_tests
@@ -54,6 +60,20 @@ if (PULSE_BUILD_TESTS)
                     -DPULSE_EXECUTABLE=$<TARGET_FILE:pulse>
                     -DTEST_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/cli-tests
                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_tests.cmake)
+
+    foreach (cli_case IN ITEMS
+            valid_config explicit_missing explicit_malformed empty_config_path config_path_spaces
+            default_present default_absent explicit_precedence unknown_group valid_group
+            duplicate_expansion directory_config duplicate_config_option config_missing_value
+            compat_long_check compat_short_check command_safety config_failure_safety
+            resolution_failure_safety)
+        add_test(NAME pulse_cli_${cli_case}
+                COMMAND ${CMAKE_COMMAND}
+                        -DPULSE_EXECUTABLE=$<TARGET_FILE:pulse>
+                        -DTEST_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/cli-config-tests
+                        -DCLI_SCENARIO=${cli_case}
+                        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_config_tests.cmake)
+    endforeach ()
 endif ()
 
 # Documentation is optional: normal builds do not require Doxygen.
