@@ -98,8 +98,11 @@ std::vector<Token> lex_line(std::string_view line, std::size_t line_number,
         if (i + 2 < line.size() && c == '<' &&
             line[i + 1] == '<' && line[i + 2] == '<') {
             flush_command(i + 1);
-            tokens.push_back({TokenKind::Targets, trim(line.substr(i + 3)),
-                              {line_number, i + 1}});
+            const std::string_view raw_targets = line.substr(i + 3);
+            std::size_t leading = 0;
+            while (leading < raw_targets.size() && is_space(raw_targets[leading])) ++leading;
+            tokens.push_back({TokenKind::Targets, trim(raw_targets),
+                              {line_number, i + 4 + leading}});
             return tokens;
         }
 
@@ -210,7 +213,7 @@ void parse_targets(const Token& token, Wave& wave,
             trim(std::string_view(token.text).substr(begin, end - begin));
 
         const SourceLocation target_location{
-            token.location.line, token.location.column + 3 + begin};
+            token.location.line, token.location.column + begin};
         if (!valid_target(target)) {
             add_error(errors, target_location,
                       "invalid or empty machine target in target list");
