@@ -9,7 +9,7 @@
 namespace {
     void require(const bool condition, const char *message) {
         if (!condition) {
-            std::cerr << "FAIL: " << message << '\\n';
+            std::cerr << "FAIL: " << message << '\n';
             std::exit(EXIT_FAILURE);
         }
     }
@@ -17,18 +17,18 @@ namespace {
 
 int main() {
     const auto config = pulse::config::parse(
-        "# Pulse target configuration\\n"
-        "[group production]\\n"
-        "targets = web1, web2\\n"
-        "[group database]\\n"
-        "targets = db1\\n");
+        "# Pulse target configuration\n"
+        "[group production]\n"
+        "targets = web1, web2\n"
+        "[group database]\n"
+        "targets = db1\n");
     require(config.ok(), "valid target configuration parses");
 
     const auto plan = pulse::plan::parse(
-        "uptime\\n"
-        "systemctl status nginx <<< web1, web2\\n"
-        "systemctl restart nginx <<< @production\\n"
-        "pg_isready <<< @database, db2\\n");
+        "uptime\n"
+        "systemctl status nginx <<< web1, web2\n"
+        "systemctl restart nginx <<< @production\n"
+        "pg_isready <<< @database, db2\n");
     require(plan.ok(), "valid plan parses");
 
     const auto resolved = pulse::target::resolve(plan.plan, config.config);
@@ -47,26 +47,26 @@ int main() {
             resolved.waves[3].targets[0].name == "db1",
             "group and direct targets can be combined");
 
-    const auto unknown = pulse::plan::parse("uptime <<< @missing\\n");
+    const auto unknown = pulse::plan::parse("uptime <<< @missing\n");
     require(unknown.ok(), "unknown group remains a semantic resolution error");
     require(!pulse::target::resolve(unknown.plan, config.config).ok(),
             "unknown group is rejected");
 
-    const auto duplicate = pulse::plan::parse("uptime <<< @production, web1\\n");
+    const auto duplicate = pulse::plan::parse("uptime <<< @production, web1\n");
     require(duplicate.ok(), "duplicate after expansion is checked by resolver");
     require(!pulse::target::resolve(duplicate.plan, config.config).ok(),
             "duplicate expanded destination is rejected");
 
     const auto bad_config = pulse::config::parse(
-        "[group production]\\n"
-        "targets = web1, web1\\n");
+        "[group production]\n"
+        "targets = web1, web1\n");
     require(!bad_config.ok(), "duplicate group members are rejected");
 
     const auto empty_config = pulse::config::parse(
-        "[group empty]\\n"
-        "targets = \\n");
+        "[group empty]\n"
+        "targets = \n");
     require(!empty_config.ok(), "empty groups are rejected");
 
-    std::cout << "All target resolver tests passed.\\n";
+    std::cout << "All target resolver tests passed.\n";
     return EXIT_SUCCESS;
 }
