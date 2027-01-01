@@ -8,6 +8,7 @@ target_compile_features(pulse_plan PUBLIC cxx_std_20)
 
 add_library(pulse_targets
     src/config/config.cpp
+    src/config/loader.cpp
     src/target/resolver.cpp
 )
 target_include_directories(pulse_targets PUBLIC
@@ -25,7 +26,7 @@ find_path(CXXOPTS_INCLUDE_DIR
 
 add_executable(pulse src/cli/main.cpp)
 target_include_directories(pulse PRIVATE "${CXXOPTS_INCLUDE_DIR}")
-target_link_libraries(pulse PRIVATE pulse_plan)
+target_link_libraries(pulse PRIVATE pulse_targets)
 target_compile_features(pulse PRIVATE cxx_std_20)
 
 if (CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
@@ -65,7 +66,7 @@ if (PULSE_BUILD_TESTS)
             valid_config explicit_missing explicit_malformed empty_config_path config_path_spaces
             default_present default_absent explicit_precedence unknown_group valid_group
             duplicate_expansion directory_config duplicate_config_option config_missing_value
-            compat_long_check compat_short_check command_safety config_failure_safety
+            explicit_invalid_home compat_long_check compat_short_check command_safety config_failure_safety
             resolution_failure_safety)
         add_test(NAME pulse_cli_${cli_case}
                 COMMAND ${CMAKE_COMMAND}

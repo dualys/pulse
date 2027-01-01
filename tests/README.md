@@ -1,14 +1,13 @@
 # Test contracts for configuration loading and target resolution
 
-These tests define behavior for configuration loading and CLI integration that are
-not implemented yet. They intentionally remain executable before those features
-exist: the loader test reports a named failure when its public header is absent,
-and each CLI contract is a separately named CTest case with its required exit code.
+These tests cover configuration loading and CLI target resolution, in addition to
+the existing plan parser and resolver tests. Each CLI contract is a separately
+named CTest case with its required exit code.
 
 ## Expected configuration loader API
 
-The loader tests expect a public header named `pulse/config/loader.hpp` that
-declares the following function in `pulse::config`:
+The public header `pulse/config/loader.hpp` declares the following function in
+`pulse::config`:
 
 ```cpp
 [[nodiscard]] ConfigResult load(std::optional<std::filesystem::path> path);

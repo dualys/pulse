@@ -168,6 +168,15 @@ int main() {
     write_file(home_is_file, "not a directory\n");
     require(home_guard.set(home_is_file), "HOME can be set to an invalid path");
     require(!pulse::config::load(std::nullopt).ok(), "a non-directory HOME is rejected");
+    require(pulse::config::load(std::optional<std::filesystem::path>{valid_file}).ok(),
+            "an explicit configuration does not depend on HOME");
+
+    const auto home_with_file_component = root / "home with file component";
+    std::filesystem::create_directories(home_with_file_component);
+    write_file(home_with_file_component / ".config", "not a directory\n");
+    require(home_guard.set(home_with_file_component), "HOME with a file component can be configured");
+    require(!pulse::config::load(std::nullopt).ok(),
+            "a non-directory default configuration path component is rejected");
 
     const auto inaccessible_home = root / "inaccessible home";
     std::filesystem::create_directories(inaccessible_home);

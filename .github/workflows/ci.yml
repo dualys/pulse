@@ -62,3 +62,51 @@ jobs:
             cmake -S . -B build -DPULSE_BUILD_TESTS=ON
             cmake --build build --parallel 2
             ctest --test-dir build --output-on-failure
+
+  openbsd-build-and-test:
+    name: openbsd
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build and test on OpenBSD
+        uses: vmactions/openbsd-vm@v1
+        with:
+          prepare: pkg_add cmake cxxopts
+          run: |
+            cmake -S . -B build -DPULSE_BUILD_TESTS=ON
+            cmake --build build --parallel 2
+            ctest --test-dir build --output-on-failure
+
+  netbsd-build-and-test:
+    name: netbsd
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build and test on NetBSD
+        uses: vmactions/netbsd-vm@v1
+        with:
+          prepare: /usr/sbin/pkg_add cmake cxxopts
+          run: |
+            cmake -S . -B build -DPULSE_BUILD_TESTS=ON
+            cmake --build build --parallel 2
+            ctest --test-dir build --output-on-failure
+
+  dragonfly-build-and-test:
+    name: dragonfly
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build and test on DragonFly BSD
+        uses: vmactions/dragonflybsd-vm@v1
+        with:
+          prepare: pkg install -y cmake cxxopts
+          run: |
+            cmake -S . -B build -DPULSE_BUILD_TESTS=ON
+            cmake --build build --parallel 2
+            ctest --test-dir build --output-on-failure

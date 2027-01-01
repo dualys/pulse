@@ -5,6 +5,7 @@ endif ()
 string(RANDOM LENGTH 16 ALPHABET 0123456789abcdef test_id)
 set(test_root "${TEST_DIRECTORY}/${CLI_SCENARIO}-${test_id}")
 set(home_directory "${test_root}/isolated home")
+set(cli_home "${home_directory}")
 set(ssh_probe_directory "${test_root}/command probes")
 set(command_marker "${test_root}/plan command ran")
 set(ssh_marker "${test_root}/ssh was invoked")
@@ -31,7 +32,7 @@ file(WRITE "${resolution_safety_plan}" "touch ${command_marker} <<< @missing\n")
 function(run_cli expected_status label)
     execute_process(
             COMMAND "${CMAKE_COMMAND}" -E env
-                    "HOME=${home_directory}"
+                    "HOME=${cli_home}"
                     "PATH=${ssh_probe_directory}:$ENV{PATH}"
                     "${PULSE_EXECUTABLE}" ${ARGN}
             RESULT_VARIABLE actual_status
@@ -110,6 +111,10 @@ elseif (CLI_SCENARIO STREQUAL "duplicate_config_option")
 elseif (CLI_SCENARIO STREQUAL "config_missing_value")
     set(expected_diagnostic "requires")
     run_cli(2 "config option without a value" check "${basic_plan}" --config)
+elseif (CLI_SCENARIO STREQUAL "explicit_invalid_home")
+    set(cli_home "${test_root}/HOME is a file")
+    file(WRITE "${cli_home}" "not a directory\n")
+    run_cli(0 "explicit configuration ignores invalid HOME" check "${group_plan}" --config "${valid_config}")
 elseif (CLI_SCENARIO STREQUAL "compat_long_check")
     run_cli(0 "--check compatibility" --check "${basic_plan}" --config "${valid_config}")
 elseif (CLI_SCENARIO STREQUAL "compat_short_check")

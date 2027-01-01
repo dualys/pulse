@@ -52,7 +52,13 @@ uptime
 
 Group expansion preserves declaration order. Direct SSH destinations and group references can be combined, but duplicate destinations after expansion are rejected. A wave without an explicit `<<<` clause resolves to the local target.
 
-The current configuration and resolver APIs are available as the `pulse_targets` C++ library. They are not yet wired into the `pulse check` CLI. The resolver does not read OpenSSH configuration, resolve DNS, connect to hosts, or execute commands. Direct destination names are preserved for a future transport layer.
+The `pulse check` command validates targets as well as plan structure. Pass a configuration file explicitly with `--config`:
+
+```sh
+pulse check deploy.pulse --config pulse.conf
+```
+
+Without `--config`, Pulse reads `$HOME/.config/pulse/config`. A missing default file means no groups are configured; an explicitly requested missing file is an input error. Configuration loading is local and does not read OpenSSH configuration, resolve DNS, connect to hosts, or execute commands. Direct destination names are preserved for a future transport layer.
 
 ## Validation before execution
 
@@ -82,7 +88,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-GitHub Actions runs build and test checks on Ubuntu and macOS for every push and pull request, and runs an additional VM-backed check on FreeBSD. Input and filesystem behavior is covered in all three environments; native filesystem error text can vary by platform as described above.
+GitHub Actions runs build and test checks on Ubuntu and macOS for every push and pull request, and VM-backed checks on FreeBSD, OpenBSD, NetBSD, and DragonFly BSD. Native filesystem error text can vary by platform as described above.
 
 ## Documentation
 
@@ -104,4 +110,4 @@ man -l docs/generated/man/man1/pulse.1
 
 ## Development status
 
-The current development version includes the plan model, parser, structural validator, check-only CLI, target configuration parser, and target group resolver. Execution transports, persistent shell sessions, and orchestration are not implemented.
+The current development version includes the plan model, parser, structural validator, check-only CLI, target configuration parser and loader, and target group resolver. Execution transports, persistent shell sessions, and orchestration are not implemented.
