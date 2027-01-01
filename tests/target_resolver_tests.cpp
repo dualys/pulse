@@ -67,6 +67,42 @@ int main() {
         "targets = \n");
     require(!empty_config.ok(), "empty groups are rejected");
 
+    const auto multiple_groups = pulse::config::parse(
+        "[group first]\n"
+        "targets = host1\n"
+        "[group second]\n"
+        "targets = host2\n");
+    require(multiple_groups.ok(), "group storage remains valid after vector growth");
+    require(multiple_groups.config.groups.size() == 2 &&
+            multiple_groups.config.groups[1].targets[0] == "host2",
+            "the second group retains its own target list");
+
+    const auto repeated_empty_key = pulse::config::parse(
+        "[group empty]\n"
+        "targets = \n"
+        "targets = host1\n");
+    require(!repeated_empty_key.ok(), "an empty targets value still counts as a defined key");
+
+    const auto malformed_user = pulse::config::parse(
+        "[group production]\n"
+        "targets = @host1\n");
+    require(!malformed_user.ok(), "empty username prefix is rejected");
+
+    const auto empty_user = pulse::config::parse(
+        "[group production]\n"
+        "targets = user@\n");
+    require(!empty_user.ok(), "empty host suffix is rejected");
+
+    const auto ascii_name = pulse::config::parse(
+        "[group prod-é]\n"
+        "targets = host1\n");
+    require(!ascii_name.ok(), "non-ASCII group names are rejected consistently");
+
+    const auto ipv6_target = pulse::config::parse(
+        "[group ipv6]\n"
+        "targets = [2001:db8::1]\n");
+    require(ipv6_target.ok(), "bracketed IPv6 destinations are accepted");
+
     std::cout << "All target resolver tests passed.\n";
     return EXIT_SUCCESS;
 }
