@@ -21,9 +21,9 @@ target_link_libraries(pulse PRIVATE pulse_plan)
 target_compile_features(pulse PRIVATE cxx_std_20)
 
 if (CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
-    target_compile_options(pulse_plan PRIVATE -Wall -Wextra -Wpedantic)
-    target_compile_options(pulse_targets PRIVATE -Wall -Wextra -Wpedantic)
-    target_compile_options(pulse PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(pulse_plan PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    target_compile_options(pulse_targets PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    target_compile_options(pulse PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif ()
 
 if (PULSE_BUILD_TESTS)
