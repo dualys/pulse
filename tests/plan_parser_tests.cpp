@@ -80,7 +80,7 @@ int main() {
     }
 
     {
-        const auto result = parse("echo one ++ echo two\\r\\nwhoami");
+        const auto result = parse("echo one ++ echo two\r\nwhoami");
         require(result.ok(), "CRLF input and a final line without newline are accepted");
         require(result.plan.waves.size() == 2, "CRLF line endings preserve wave boundaries");
     }
