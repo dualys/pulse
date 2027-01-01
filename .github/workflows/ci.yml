@@ -46,3 +46,19 @@ jobs:
 
       - name: Run tests
         run: ctest --test-dir build --output-on-failure
+
+  freebsd-build-and-test:
+    name: freebsd
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build and test on FreeBSD
+        uses: vmactions/freebsd-vm@v1
+        with:
+          prepare: pkg install -y cmake cxxopts
+          run: |
+            cmake -S . -B build -DPULSE_BUILD_TESTS=ON
+            cmake --build build --parallel 2
+            ctest --test-dir build --output-on-failure

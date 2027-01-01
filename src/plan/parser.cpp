@@ -1,4 +1,5 @@
 #include "pulse/plan/parser.hpp"
+#include "../target_syntax.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -266,68 +267,6 @@ namespace pulse::plan {
             return tokens;
         }
 
-        bool valid_target(std::string_view target) {
-            if (target.empty() || target.front() == '-') return false;
-
-            // Pulse groups use exactly one leading '@'. They are not SSH destinations.
-            if (target.front() == '@') {
-                target.remove_prefix(1);
-                if (target.empty()) return false;
-                for (const char c: target) {
-                    if (const auto u = static_cast<unsigned char>(c); !(
-                        std::isalnum(u) || c == '_' || c == '-' || c == '.'))
-                        return false;
-                }
-                return true;
-            }
-
-            // SSH destination: alias/hostname, user@hostname, or user@[IPv6].
-            const auto first_at = target.find('@');
-            if (first_at != std::string_view::npos &&
-                target.find('@', first_at + 1) != std::string_view::npos)
-                return false;
-
-            const std::string_view host = first_at == std::string_view::npos
-                                              ? target
-                                              : target.substr(first_at + 1);
-            if (host.empty()) return false;
-
-            if (first_at != std::string_view::npos) {
-                const auto user = target.substr(0, first_at);
-                if (user.empty()) return false;
-                for (char c: user) {
-                    if (const auto u = static_cast<unsigned char>(c); !(std::isalnum(u) || c == '_' || c == '-'))
-                        return
-                                false;
-                }
-            }
-
-            // Brackets are reserved for a complete IPv6 literal; reject unbalanced,
-            // nested, or partially bracketed host names before SSH sees them.
-            if (host.front() == '[') {
-                if (host.size() < 3 || host.back() != ']') return false;
-                for (std::size_t i = 1; i + 1 < host.size(); ++i) {
-                    const char c = host[i];
-                    if (const auto u = static_cast<unsigned char>(c); !(std::isxdigit(u) || c == ':' || c == '.'))
-                        return false;
-                }
-                return host.find(':') != std::string_view::npos &&
-                       host.find('[', 1) == std::string_view::npos &&
-                       host.find(']') == host.size() - 1;
-            }
-
-            if (host.find('[') != std::string_view::npos ||
-                host.find(']') != std::string_view::npos)
-                return false;
-
-            for (const char c: host) {
-                if (const auto u = static_cast<unsigned char>(c); !(
-                    std::isalnum(u) || c == '_' || c == '-' || c == '.'))
-                    return false;
-            }
-            return true;
-        }
-
         void parse_targets(const Token &token, Wave &wave,
                            std::vector<ParseError> &errors) {
             wave.has_explicit_targets = true;
@@ -352,7 +291,7 @@ namespace pulse::plan {
                 const SourceLocation target_location{
                     token.location.line, token.location.column + begin + leading
                 };
-                if (!valid_target(target)) {
+                if (!internal::is_valid_plan_target(target)) {
                     add_error(errors, target_location,
                               "invalid or empty machine target in target list");
                 } else if (std::ranges::find(wave.targets, target) !=

@@ -114,9 +114,12 @@ int main() {
     expect_invalid("uptime <<< user@[abc]\n", "bracketed host without IPv6 separator is rejected");
     expect_invalid("uptime <<< user@@host\n", "multiple user separators are rejected");
     expect_invalid("uptime <<< @bad/group\n", "group names reject path separators");
+    expect_invalid("uptime <<< @prod-é\n", "group references use the same ASCII name grammar");
     expect_invalid("uptime <<< web1 <<< web2\n", "second target clause is rejected");
     expect_invalid("echo 'unterminated\n", "unterminated quote is rejected");
     expect_invalid("echo trailing\\\n", "trailing escape is rejected");
+    expect_invalid(std::string("uptime <<< host") + '\x01' + "name\n",
+                   "control characters in SSH destinations are rejected");
 
     expect_invalid("pulse check nested.pulse\n", "direct recursive invocation is rejected");
     expect_invalid("/usr/bin/pulse check nested.pulse\n", "path to pulse is rejected");

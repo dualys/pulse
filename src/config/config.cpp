@@ -1,4 +1,5 @@
 #include "pulse/config/config.hpp"
+#include "../target_syntax.hpp"
 
 #include <algorithm>
 #include <string_view>
@@ -17,28 +18,6 @@ namespace pulse::config {
             std::size_t last = value.size();
             while (last > first && is_space(value[last - 1])) --last;
             return std::string(value.substr(first, last - first));
-        }
-
-        bool valid_group_name(const std::string_view name) {
-            if (name.empty()) return false;
-            return std::ranges::all_of(name, [](const char c) {
-                return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                       (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.';
-            });
-        }
-
-        bool valid_target(const std::string_view target) {
-            if (target.empty() || target.front() == '-' || target.front() == '@') return false;
-            if (target.find_first_of(" \t,") != std::string_view::npos) return false;
-
-            const auto at = target.find('@');
-            if (at != std::string_view::npos) {
-                if (at == 0 || at + 1 == target.size() ||
-                    target.find('@', at + 1) != std::string_view::npos) {
-                    return false;
-                }
-            }
-            return true;
         }
 
         void add_issue(ConfigResult &result, const std::size_t line,
@@ -73,7 +52,7 @@ namespace pulse::config {
                         current_group = static_cast<std::size_t>(-1);
                     } else {
                         const std::string name = trim(section.substr(prefix.size()));
-                        if (!valid_group_name(name)) {
+                        if (!internal::is_valid_group_name(name)) {
                             add_issue(result, line_number, column + 1 + prefix.size(),
                                       "invalid group name");
                             current_group = static_cast<std::size_t>(-1);
@@ -117,7 +96,7 @@ namespace pulse::config {
                             const auto finish = comma == std::string_view::npos
                                                     ? values.size() : comma;
                             const std::string target = trim(values.substr(begin, finish - begin));
-                            if (!valid_target(target)) {
+                            if (!internal::is_valid_ssh_destination(target)) {
                                 add_issue(result, line_number, column + equals + 2 + begin,
                                           "invalid or empty SSH destination in group");
                             } else if (std::ranges::find(result.config.groups[current_group].targets,

@@ -2,8 +2,10 @@
 #include "pulse/plan/parser.hpp"
 #include "pulse/target/resolver.hpp"
 
+#include <array>
 #include <cstdlib>
 #include <iostream>
+#include <string>
 #include <string_view>
 
 namespace {
@@ -102,6 +104,38 @@ int main() {
         "[group ipv6]\n"
         "targets = [2001:db8::1]\n");
     require(ipv6_target.ok(), "bracketed IPv6 destinations are accepted");
+
+    const auto ssh_destinations = pulse::config::parse(
+        "[group ssh]\n"
+        "targets = deploy@web1, admin@[2001:db8::1]\n");
+    require(ssh_destinations.ok(), "user-qualified host and IPv6 destinations are accepted");
+    require(pulse::plan::parse("uptime <<< deploy@web1, admin@[2001:db8::1]\n").ok(),
+            "plan parsing accepts the same SSH destination forms");
+
+    const std::array invalid_members{
+        "user@", "user@@host", "web/host", "[2001:db8::1", "web]", "[2001:db8::zz]"
+    };
+    for (const std::string_view member : invalid_members) {
+        const auto invalid = pulse::config::parse(
+            "[group existing]\n"
+            "targets = host1\n"
+            "[group production]\n"
+            "targets = " + std::string(member) + "\n");
+        require(!invalid.ok(), "malformed SSH group members are rejected");
+        require(invalid.config.groups.empty(), "invalid configuration exposes no partial groups");
+        require(!pulse::plan::parse("uptime <<< " + std::string(member) + "\n").ok(),
+                "plan and config parsing reject the same malformed SSH destinations");
+    }
+
+    const std::string control_character_member = std::string("host") + '\x01' + "name";
+    const auto control_character_config = pulse::config::parse(
+        "[group production]\n"
+        "targets = " + control_character_member + "\n");
+    require(!control_character_config.ok(), "control characters in SSH destinations are rejected");
+    require(control_character_config.config.groups.empty(),
+            "control-character errors do not expose partial configuration");
+    require(!pulse::plan::parse("uptime <<< " + control_character_member + "\n").ok(),
+            "plan parsing rejects control characters in SSH destinations");
 
     const auto crlf_config = pulse::config::parse(
         "# CRLF input\r\n"

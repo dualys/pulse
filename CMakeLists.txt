@@ -36,6 +36,11 @@ if (PULSE_BUILD_TESTS)
     target_link_libraries(pulse_target_tests PRIVATE pulse_targets)
     add_test(NAME pulse_target_tests COMMAND pulse_target_tests)
 
+    if (CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+        target_compile_options(pulse_plan_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        target_compile_options(pulse_target_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    endif ()
+
     add_test(NAME pulse_cli_tests
             COMMAND ${CMAKE_COMMAND}
                     -DPULSE_EXECUTABLE=$<TARGET_FILE:pulse>

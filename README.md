@@ -70,6 +70,8 @@ Plans containing detectable literal invocations of Pulse are rejected. This chec
 
 Exit status `0` indicates a valid plan, `1` indicates a rejected plan, and `2` indicates an input or usage error. The `pulse exec -f` command is planned but not yet implemented.
 
+Directory inputs are rejected with exit status `2` and a stable directory-specific diagnostic. Other filesystem errors also return `2`; their underlying system error text can vary by operating system and filesystem.
+
 ## Build
 
 Building requires CMake 3.20 or newer, a C++20 compiler, and the `cxxopts` header installed in the compiler's include path.
@@ -80,7 +82,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-GitHub Actions runs build and test checks on Ubuntu and macOS for every push and pull request.
+GitHub Actions runs build and test checks on Ubuntu and macOS for every push and pull request, and runs an additional VM-backed check on FreeBSD. Input and filesystem behavior is covered in all three environments; native filesystem error text can vary by platform as described above.
 
 ## Documentation
 
