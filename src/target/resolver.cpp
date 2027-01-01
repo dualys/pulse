@@ -37,6 +37,7 @@ namespace pulse::target {
         ResolutionResult result;
         for (std::size_t index = 0; index < plan.waves.size(); ++index) {
             const auto &wave = plan.waves[index];
+            const std::size_t issues_before_wave = result.issues.size();
             ResolvedWave resolved{.location = wave.location, .targets = {}};
 
             if (!wave.has_explicit_targets) {
@@ -66,7 +67,7 @@ namespace pulse::target {
                 }
             }
 
-            if (resolved.targets.empty() && result.issues.empty()) {
+            if (resolved.targets.empty() && result.issues.size() == issues_before_wave) {
                 add_issue(result, wave.location, "wave resolves to no targets");
             }
             result.waves.push_back(std::move(resolved));
