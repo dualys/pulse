@@ -22,3 +22,16 @@ if(PULSE_BUILD_TESTS)
     target_link_libraries(pulse_plan_tests PRIVATE pulse_plan)
     add_test(NAME pulse_plan_tests COMMAND pulse_plan_tests)
 endif()
+
+# Documentation is optional: normal builds do not require Doxygen.
+find_program(DOXYGEN_EXECUTABLE doxygen)
+if(DOXYGEN_EXECUTABLE)
+    add_custom_target(pulse-docs
+        COMMAND ${DOXYGEN_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/docs/Doxyfile
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        COMMENT "Generating Pulse HTML and man documentation"
+        VERBATIM
+    )
+else()
+    message(STATUS "Doxygen not found: target pulse-docs will not be available")
+endif()
