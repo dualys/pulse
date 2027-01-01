@@ -103,6 +103,62 @@ int main() {
         "targets = [2001:db8::1]\n");
     require(ipv6_target.ok(), "bracketed IPv6 destinations are accepted");
 
+    const auto crlf_config = pulse::config::parse(
+        "# CRLF input\r\n"
+        "[group production]\r\n"
+        "targets = deploy@web1, deploy@web2\r\n");
+    require(crlf_config.ok(), "CRLF input and user-qualified destinations are accepted");
+    require(crlf_config.config.groups[0].targets.size() == 2,
+            "CRLF parser preserves all target entries");
+
+    const auto duplicate_group = pulse::config::parse(
+        "[group production]\n"
+        "targets = web1\n"
+        "[group production]\n"
+        "targets = web2\n");
+    require(!duplicate_group.ok(), "duplicate group declarations are rejected");
+
+    const auto duplicate_key = pulse::config::parse(
+        "[group production]\n"
+        "targets = web1\n"
+        "targets = web2\n");
+    require(!duplicate_key.ok(), "duplicate targets keys are rejected");
+
+    const auto key_outside_group = pulse::config::parse("targets = web1\n");
+    require(!key_outside_group.ok(), "target entries outside a group are rejected");
+
+    const auto malformed_section = pulse::config::parse(
+        "[production]\n"
+        "targets = web1\n");
+    require(!malformed_section.ok(), "sections without the group prefix are rejected");
+
+    const auto malformed_target = pulse::config::parse(
+        "[group production]\n"
+        "targets = web1,,web2\n");
+    require(!malformed_target.ok(), "empty list elements are rejected");
+
+    const auto malformed_username = pulse::config::parse(
+        "[group production]\n"
+        "targets = @web1\n");
+    require(!malformed_username.ok(), "missing username before at-sign is rejected");
+
+    const auto malformed_host = pulse::config::parse(
+        "[group production]\n"
+        "targets = deploy@\n");
+    require(!malformed_host.ok(), "missing host after at-sign is rejected");
+
+    const auto malformed_multiple_at = pulse::config::parse(
+        "[group production]\n"
+        "targets = deploy@@web1\n");
+    require(!malformed_multiple_at.ok(), "multiple at-signs in a destination are rejected");
+
+    const auto empty_group_location = pulse::config::parse(
+        "# heading\n"
+        "[group empty]\n");
+    require(!empty_group_location.ok(), "group without targets is rejected");
+    require(empty_group_location.issues[0].line == 2,
+            "empty group diagnostic points to its declaration line");
+
     std::cout << "All target resolver tests passed.\n";
     return EXIT_SUCCESS;
 }
