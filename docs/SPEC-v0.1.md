@@ -1,202 +1,152 @@
-# Pulse v0.1 — Spécification initiale
+# Pulse v0.1 — Spécification de travail
 
-**Statut :** proposition de conception à valider  
+**Statut :** conception en cours, interfaces non stabilisées  
 **Langage :** C++20  
-**Systèmes visés :** Unix/POSIX (Linux, FreeBSD et systèmes compatibles)  
 **Build :** CMake  
-**Principe :** Pulse est un orchestrateur de commandes autonome. Il peut exécuter localement via POSIX ou à distance via SSH. NOX pourra devenir un backend optionnel ultérieurement, mais Pulse ne dépend pas de NOX.
+**Systèmes visés :** Unix/POSIX (Linux, FreeBSD et systèmes compatibles)
 
-## 1. Objectifs
+## 1. Objectif
 
-Pulse doit permettre de :
+Pulse est un orchestrateur de commandes Unix. Il construit un plan composé de vagues, exécute des séquences localement ou sur plusieurs machines, collecte les flux et produit un rapport. Pulse est autonome ; NOX pourra éventuellement devenir un backend optionnel, sans dépendance obligatoire.
 
-- lancer une ou plusieurs commandes Unix dans une session ;
-- organiser les commandes en vagues ;
-- exécuter des commandes séquentiellement ou en parallèle ;
-- exécuter localement par défaut ;
-- exécuter à distance via SSH lorsqu'une cible `user@host` est indiquée ;
-- capturer séparément stdout et stderr dans des fichiers ;
-- afficher un suivi pendant l'exécution, puis un rapport final ;
-- supprimer les données de session par défaut et les conserver avec `--keep` ;
-- arrêter l'orchestration sur échec lorsque `--stop-on-failure` est demandé.
+## 2. Format des plans
 
-Pulse ne doit pas s'appeler lui-même comme commande enfant. Cette protection doit être appliquée à la résolution de la commande, sans prétendre empêcher toutes les récursions indirectes via des scripts.
-
-## 2. Syntaxe de commande proposée
-
-Formes de base :
-
-```sh
-pulse run -- ls -l Downloads
-pulse run ki@prod -- apt-get update
-pulse run --keep --stop-on-failure ki@prod -- "apt-get update ++ apt-get upgrade"
-```
-
-- Sans cible explicite : exécution locale.
-- Avec une cible `user@host` avant le séparateur : exécution distante via SSH.
-- Le premier `--` après les options et l'éventuelle cible sépare les paramètres de Pulse du plan de commandes.
-- Les options Pulse ne doivent pas être confondues avec les arguments du programme enfant.
-
-### Opérateurs de plan
-
-| Opérateur | Sens proposé |
-|---|---|
-| `++` | Commandes séquentielles, dans l'ordre |
-| `//` | Commandes lancées en parallèle |
-| `\\` | Fin de vague et début de la suivante |
-
-Exemple conceptuel :
+Les orchestrations sont décrites dans des fichiers texte `.pulse`. Exemple :
 
 ```text
-vague 1 : commande A ++ commande B
-vague 2 : commande C // commande D
-vague 3 : commande E
+# deploy.pulse
+
+apt update ++ apt upgrade -y <<< web1, web2
+systemctl restart nginx <<< web1, web2
+uptime // free -h <<< web1, web2, db1
+git pull ++ make -j 8
+~
+systemctl status nginx <<< @production
 ```
 
-**Réserve lexicale importante :** le caractère barre oblique inverse est spécial dans les shells. Une barre oblique inverse finale sert généralement à continuer une ligne. Pour représenter un opérateur littéral transmis à Pulse, l'utilisateur devra probablement saisir `\\\\` comme token, ou Pulse devra proposer une notation alternative. Le comportement exact doit être validé avant de figer la grammaire.
+### 2.1 Opérateurs
 
-La grammaire doit être analysée par Pulse ; elle ne doit pas être exécutée comme une chaîne shell locale. Pour les commandes distantes composées, le backend SSH devra transmettre la commande au shell distant avec un encodage/quoting maîtrisé. Les arguments de commande simples doivent rester des arguments distincts autant que possible.
+| Opérateur | Sémantique |
+|---|---|
+| `++` | Ajoute une commande à la séquence courante. Les commandes de cette séquence s'exécutent successivement dans le même contexte shell. |
+| `//` | Termine la séquence courante et en commence une autre dans la même vague. Les séquences d'une vague sont exécutables en parallèle. |
+| `<<<` | Affecte toute la vague à la liste de machines qui suit. |
+| `~` | Marque explicitement une frontière de vague lorsqu'il apparaît seul sur une ligne. |
 
-## 3. Sémantique d'exécution
+Chaque ligne physique non vide et non commentée représente une vague. Les lignes vides et les commentaires pleine ligne (premier caractère non blanc `#`) sont ignorés et ne créent pas de vague. Une ligne contenant uniquement `~` est une frontière explicite ; elle ne crée pas une vague vide. Les lignes ne sont pas concaténées implicitement.
 
-### Séquentiel
+Un `~` intégré à une commande est du texte shell ordinaire, par exemple `echo ~/src`.
 
-Les commandes liées par `++` sont lancées l'une après l'autre. Par défaut, une erreur ne bloque pas automatiquement les commandes suivantes ; le résultat de chaque commande est conservé.
+### 2.2 Cibles
 
-### Parallèle
+La clause `<<<` est facultative. En son absence, la vague cible la machine locale. Lorsqu'elle est présente, elle s'applique à toutes les séquences de la vague.
 
-Les commandes liées par `//` sont lancées sans attendre la fin des autres commandes du groupe. Pulse attend la fin de toutes les commandes du groupe avant de poursuivre.
+Les cibles sont séparées par des virgules et peuvent être :
+- un alias SSH, par exemple `web1` ou `admin@192.0.2.10` ;
+- un groupe Pulse, préfixé par `@`, par exemple `@production`.
 
-### Vagues
+La résolution des groupes et alias est une étape de validation distincte du parsing. Pulse doit pouvoir réutiliser la configuration OpenSSH de l'utilisateur (`~/.ssh/config`) pour les connexions distantes.
 
-Une nouvelle vague ne commence qu'après la fin de toutes les commandes de la vague précédente. Chaque commande possède un état, un code de sortie, une durée et ses propres journaux.
+### 2.3 Sémantique combinée
 
-### Arrêt sur échec
+`A ++ B // C ++ D` représente deux séquences parallèles :
+- séquence 1 : A puis B ;
+- séquence 2 : C puis D.
 
-Sans `--stop-on-failure`, Pulse continue l'orchestration après un échec et collecte tous les résultats.
+Toutes les séquences sont exécutées pour chaque machine ciblée par la vague. La vague suivante attend la fin de toutes les exécutions de la vague courante.
 
-Avec `--stop-on-failure` :
-- en séquentiel, les commandes suivantes non démarrées sont ignorées après un échec ;
-- en parallèle, Pulse demande l'arrêt des autres commandes encore actives de la vague, puis attend leur terminaison ;
-- les vagues suivantes ne sont pas démarrées ;
-- les commandes échouées, annulées et ignorées ont des états distincts dans le rapport.
+Les commandes sont transmises à un contexte shell persistant ; Pulse ne doit pas imposer arbitrairement `/bin/sh`. Le shell et les particularités de démarrage de session doivent être déterminés par le transport et l'environnement de l'utilisateur. La gestion des sessions interactives/PTy reste à spécifier.
 
-La méthode d'arrêt (signal initial, délai de grâce, puis arrêt forcé) doit être définie par le superviseur de processus.
+## 3. Validation préalable
 
-## 4. Capture et cycle de vie des sessions
+Le fichier complet doit être analysé et validé avant toute exécution ou connexion. Une erreur invalide le plan entier : aucune commande ne doit être exécutée partiellement.
 
-Chaque commande dispose d'un fichier stdout et d'un fichier stderr. Chaque flux est écrit sur disque et peut être lu simultanément par l'interface de Pulse avec un curseur de lecture indépendant. À la fin, les fichiers peuvent être relus intégralement.
+Commandes CLI prévues :
+- `pulse check <file.pulse>` : analyser et valider sans exécuter ;
+- `pulse exec -f <file.pulse>` : valider intégralement, puis exécuter.
 
-Organisation logique :
+La validation comporte plusieurs niveaux :
+1. analyse lexicale et syntaxique ;
+2. validation structurelle du plan ;
+3. résolution des alias et groupes dans la configuration ;
+4. contrôles de cohérence des options et des cibles.
+
+Le parser ne doit pas ouvrir de connexion ni lancer de processus.
+
+## 4. Sessions et transports
+
+Pulse utilise un modèle de session commun et deux transports :
+- local : socket Unix ;
+- distant : client OpenSSH du système.
+
+Les sessions shell sont persistantes pendant l'orchestration et sont fermées à la fin. Les séquences parallèles doivent disposer de contextes d'exécution indépendants pour ne pas se concurrencer sur le même shell. La stratégie exacte de réutilisation des contextes entre les vagues devra être spécifiée avant l'implémentation du runtime.
+
+Aucun agent Pulse distant n'est requis en v0.1. En cas de perte de connexion SSH, Pulse ne peut pas garantir la supervision continue ni la destruction immédiate d'un processus distant ; ce comportement doit être documenté.
+
+## 5. Capture et rapports
+
+Chaque exécution possède des flux stdout et stderr séparés, écrits dans des fichiers et lisibles simultanément par l'interface. Le rapport JSON référence les journaux au lieu d'intégrer des sorties potentiellement volumineuses.
+
+Structure logique :
 
 ```text
 <pulse-session-root>/
-├── stdout/
-│   └── <session-id>/<command-id>.log
-├── stderr/
-│   └── <session-id>/<command-id>.log
-└── reports/
-    └── <session-id>/report.json
+├── stdout/<session-id>/<execution-id>.log
+├── stderr/<session-id>/<execution-id>.log
+└── reports/<session-id>/report.json
 ```
 
-- Les sessions temporaires sont stockées dans un répertoire privé et nettoyées après fermeture de l'interface de résultat.
-- `--keep` conserve les journaux et le rapport dans un emplacement persistant de Pulse.
-- Les identifiants de session et de commande doivent être uniques ; les noms lisibles ne sont que des étiquettes.
-- Les répertoires et fichiers doivent avoir des permissions restrictives.
-- Le rapport JSON référence les journaux au lieu de recopier de grandes sorties dans le JSON.
-- Une progression réelle n'est affichée que si elle est fournie par le programme ou calculable de manière fiable. Sinon, Pulse affiche une animation indéterminée et le temps écoulé.
+Sans `--keep`, les données temporaires sont nettoyées après fermeture de la vue de résultat. Avec `--keep`, journaux et rapport sont conservés. Les permissions des répertoires et fichiers doivent être restrictives.
 
-## 5. Cibles et backends
+Le rapport contient au minimum l'identifiant de session, les vagues, les commandes, les cibles, les horodatages, les durées, les statuts, les codes de retour et les erreurs de transport.
 
-### Backend local
+## 6. Options d'exécution
 
-- Lance directement les programmes via les primitives POSIX.
-- Ne requiert pas de shell pour une commande simple.
-- Gère stdout, stderr, statut, signaux et durée.
-- Supervise les processus enfants et doit définir le traitement des descendants.
+Options envisagées :
+- `--parallel N` : limite globale du nombre d'exécutions simultanées ;
+- `--connect-limit N` : limite des connexions simultanées ;
+- `--timeout SEC` : délai maximal d'exécution ;
+- `--keep` : conserver les journaux et le rapport ;
+- `--stop-on-failure` : arrêter le lancement des travaux suivants après un échec et demander l'arrêt des travaux actifs selon une politique de grâce.
 
-### Backend SSH
+Le nombre de commandes et de machines peut dépasser la limite de concurrence ; le scheduler doit appliquer les limites aux exécutions effectives, pas seulement au nombre de lignes.
 
-- Utilise le client SSH du système ; aucun agent Pulse n'est requis sur l'hôte distant.
-- Réutilise la configuration SSH de l'utilisateur lorsque possible.
-- Distingue erreur de connexion, erreur de lancement distant et code de sortie distant.
-- Documente les limites en cas de perte réseau : sans agent distant, Pulse ne peut pas garantir la supervision continue d'un processus distant après perte de la connexion.
-- Les commandes distantes composées sont transmises comme commande au shell distant, avec quoting explicite.
+## 7. Configuration
 
-## 6. Rapport
+Le format retenu est un fichier `pulse.conf` simple, de type INI étendu, facile à lire et à parser. Les groupes Pulse peuvent référencer des alias OpenSSH. La structure détaillée de configuration reste à définir.
 
-Le rapport de session doit contenir au minimum :
-- version du schéma ;
-- identifiant de session, cible et horodatages ;
-- plan de vagues et commandes ;
-- commande/arguments ou chaîne distante transmise ;
-- état final, code de sortie ou signal, durée ;
-- chemins et tailles des journaux stdout/stderr ;
-- erreurs de transport ou de lancement ;
-- commandes ignorées ou annulées et raison.
+Exemple indicatif :
 
-Les états doivent distinguer au minimum : en attente, en cours, terminé avec succès, échec, annulé, ignoré et erreur de connexion.
+```ini
+[global]
+parallel = 10
+connect_limit = 5
+timeout = 120
 
-## 7. Architecture logicielle proposée
-
-```text
-src/
-  main.cpp
-  cli/
-    argument_parser.cpp
-    plan_parser.cpp
-  plan/
-    command.cpp
-    wave.cpp
-    execution_plan.cpp
-  runtime/
-    orchestrator.cpp
-    session.cpp
-    process.cpp
-    output_capture.cpp
-  backends/
-    local_backend.cpp
-    ssh_backend.cpp
-  report/
-    report_writer.cpp
-    report_reader.cpp
-  ui/
-    progress_view.cpp
-    result_view.cpp
-
-include/pulse/...
-tests/
-  cli/
-  plan/
-  runtime/
-  backends/
-  report/
+[group.production]
+machines = web1, web2, db1
 ```
 
-Responsabilités :
-- **CLI/Plan parser** : transforme l'entrée utilisateur en plan structuré.
-- **ExecutionPlan** : représente les vagues et commandes sans connaître les détails POSIX ou SSH.
-- **Orchestrator** : applique l'ordre, le parallélisme et la politique d'échec.
-- **Backend** : exécute une commande locale ou distante.
-- **Session/OutputCapture** : gère les journaux et les états.
-- **Report** : sérialise le résultat.
-- **UI** : affiche le suivi et le rapport sans posséder la logique d'exécution.
+## 8. Architecture logicielle
 
-## 8. Hors périmètre initial
+Composants envisagés :
+- `cli` : options et commandes ;
+- `plan` : modèle, lexer et parser ;
+- `validation` : validation structurelle et résolution des cibles ;
+- `runtime` : orchestrateur, scheduler et cycle de vie des sessions ;
+- `transport` : socket Unix et OpenSSH ;
+- `capture` : stdout/stderr ;
+- `report` : rapport JSON ;
+- `ui` : suivi des exécutions et vue multi-terminaux.
 
-- Agent Pulse distant.
-- Démon permanent et planification récurrente.
-- Langage de script complet.
-- Dépendance obligatoire à NOX.
-- Garantie de supervision distante après rupture SSH.
-- Progression artificielle estimée à partir du volume de sortie.
+Le parser doit rester indépendant des transports, de la configuration et de l'exécution.
 
-## 9. Points à valider avant de figer la grammaire
+## 9. État de l'implémentation
 
-1. La notation exacte de la nouvelle vague, car `\\` est spécial dans les shells.
-2. La manière de représenter les commandes : arguments natifs pour les commandes simples et chaîne explicitement shell pour les compositions.
-3. Le comportement exact des groupes mixtes `++` et `//`.
-4. Le traitement de stdin pour les modes non interactif et interactif.
-5. Le format et le chemin final des fichiers persistants.
+La première tranche de code fournit :
+- les structures `ExecutionPlan`, `Wave`, `Sequence` et `Command` ;
+- un parser C++20 pour les fichiers de plan ;
+- les premiers tests unitaires ;
+- une cible CMake pour construire la bibliothèque et exécuter les tests.
 
-Cette spécification est une base de discussion ; elle ne constitue pas encore un contrat CLI stable.
+La résolution des machines, la validation de configuration, le runtime, les transports et la CLI complète ne sont pas encore implémentés.
