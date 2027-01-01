@@ -25,7 +25,7 @@ namespace {
             return 2;
         }
         if (status_error) {
-            std::cerr << "pulse: cannot inspect '" << path << "': "
+            std::cerr << "pulse: cannot open '" << path << "': "
                     << status_error.message() << '\n';
             return 2;
         }
