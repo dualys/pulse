@@ -2,6 +2,27 @@ cmake_minimum_required(VERSION 3.20)
 project(Pulse VERSION 0.1.0 LANGUAGES CXX)
 option(PULSE_BUILD_TESTS "Build Pulse tests" ON)
 
+include(CheckCXXSourceCompiles)
+function(pulse_check_cxx20_string_view_starts_with)
+    set(CMAKE_CXX_STANDARD 20)
+    set(CMAKE_CXX_STANDARD_REQUIRED ON)
+    set(CMAKE_CXX_EXTENSIONS OFF)
+    check_cxx_source_compiles("#include <string_view>
+int main() {
+    constexpr std::string_view value = \"pulse\";
+    static_assert(value.starts_with(\"pul\"));
+}
+" PULSE_CXX20_STRING_VIEW_STARTS_WITH)
+endfunction()
+pulse_check_cxx20_string_view_starts_with()
+if (NOT PULSE_CXX20_STRING_VIEW_STARTS_WITH)
+    message(FATAL_ERROR
+        "Pulse requires a C++20 compiler and standard library with "
+        "std::string_view::starts_with. On DragonFly BSD, install the gcc13 package and "
+        "configure a fresh build directory with "
+        "-DCMAKE_CXX_COMPILER=/usr/local/bin/g++13.")
+endif ()
+
 add_library(pulse_plan src/plan/parser.cpp src/plan/validator.cpp)
 target_include_directories(pulse_plan PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_compile_features(pulse_plan PUBLIC cxx_std_20)

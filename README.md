@@ -88,6 +88,15 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+DragonFly BSD's base GCC 8.3 does not provide the required C++20 standard-library APIs. Install `gcc13` from DPorts and use its compiler with a fresh build directory:
+
+```sh
+pkg install -y gcc13
+cmake -S . -B build-gcc13 -DCMAKE_CXX_COMPILER=/usr/local/bin/g++13
+cmake --build build-gcc13
+ctest --test-dir build-gcc13 --output-on-failure
+```
+
 GitHub Actions runs build and test checks on Ubuntu and macOS for every push and pull request, and VM-backed checks on FreeBSD, OpenBSD, NetBSD, and DragonFly BSD. Native filesystem error text can vary by platform as described above.
 
 ## Documentation
