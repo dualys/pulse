@@ -8,7 +8,7 @@
 namespace pulse::config {
     namespace {
         bool is_space(const char c) noexcept {
-            return c == ' ' || c == '\\t' || c == '\\r';
+            return c == ' ' || c == '\t' || c == '\r';
         }
 
         std::string trim(const std::string_view value) {
@@ -29,7 +29,7 @@ namespace pulse::config {
 
         bool valid_target(const std::string_view target) {
             if (target.empty() || target.front() == '-' || target.front() == '@') return false;
-            if (target.find_first_of(" \\t,") != std::string_view::npos) return false;
+            if (target.find_first_of(" \t,") != std::string_view::npos) return false;
 
             const auto at = target.find('@');
             if (at != std::string_view::npos) {
@@ -56,11 +56,11 @@ namespace pulse::config {
         std::size_t offset = 0;
 
         while (offset <= input.size()) {
-            const auto newline = input.find('\\n', offset);
+            const auto newline = input.find('\n', offset);
             const auto end = newline == std::string_view::npos ? input.size() : newline;
             const auto raw_line = input.substr(offset, end - offset);
             const std::string line = trim(raw_line);
-            const auto first_non_space = raw_line.find_first_not_of(" \\t\\r");
+            const auto first_non_space = raw_line.find_first_not_of(" \t\r");
             const std::size_t column = first_non_space == std::string_view::npos
                                            ? 1 : first_non_space + 1;
 
