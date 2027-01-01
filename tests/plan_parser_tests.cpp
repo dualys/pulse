@@ -219,6 +219,54 @@ int main() {
         require(found_empty_command, "empty command diagnostic points to its location");
     }
 
+    // Each of these documents has exactly one error, at an exact position.
+    const auto expect_diagnostic = [&](const std::string &source, const std::size_t line,
+                                       const std::size_t column, const char *message) {
+        const auto result = parse(source);
+        require(result.errors.size() == 1 && result.plan.waves.empty() &&
+                result.errors.front().location.line == line &&
+                result.errors.front().location.column == column, message);
+    };
+
+    expect_diagnostic("echo a ++\n", 1, 10, "trailing ++ position");
+    expect_diagnostic("echo a ++\r\n", 1, 10, "CRLF does not shift end-of-line positions");
+    expect_diagnostic("echo a //\n", 1, 10, "trailing // reports a single diagnostic");
+    expect_diagnostic("++ echo a\n", 1, 1, "leading ++ position");
+    expect_diagnostic("echo a // // echo b\n", 1, 11, "consecutive // position");
+    expect_diagnostic("<<< web1\n", 1, 1, "missing command reports a single diagnostic");
+    expect_diagnostic("a // <<< web1\n", 1, 6, "missing command after // reports once");
+    expect_diagnostic("ok\n\n# c\n~\n  a <<< web1, web1\n", 5, 15,
+                      "line numbers count blanks, comments and boundaries");
+    expect_diagnostic("a <<< web1 <<< web2\n", 1, 12, "second <<< position");
+    expect_diagnostic("echo 'abc ++ d\n", 1, 6, "unterminated quote points to its opening");
+    expect_diagnostic("echo x\\\n", 1, 7, "trailing escape position");
+    expect_diagnostic("echo x\\\r\n", 1, 7, "CRLF does not hide a trailing escape");
+    expect_diagnostic("a ++ \\pulse\n", 1, 6, "escaped command start position");
+    expect_diagnostic("  \\pulse\n", 1, 3, "indented escaped command start position");
+
+    {
+        const auto result = parse("echo a\\ ++ echo b\\\t <<< h\necho c\\\\ ++ d\n");
+        require(result.ok(), "escaped trailing blanks are valid");
+        const auto &first = result.plan.waves[0].sequences[0].commands;
+        require(first[0].text == "echo a\\ " && first[1].text == "echo b\\\t",
+                "escaped trailing blanks are preserved");
+        require(result.plan.waves[1].sequences[0].commands[0].text == "echo c\\\\",
+                "blank after an escaped backslash is trimmed");
+    }
+
+    {
+        const auto result = parse(R"(echo "a \" // <<< b" \<<< c \\// d)");
+        require(result.ok() && result.plan.waves[0].sequences.size() == 2 &&
+                !result.plan.waves[0].has_explicit_targets,
+                "escaped quotes and <<< are text; an escaped backslash does not escape //");
+    }
+
+    {
+        const auto result = parse(" \t\r\n   # a ++\n  ~  \r\necho ~ ++ ~/x\n");
+        require(result.ok() && result.plan.waves.size() == 1,
+                "blank, comment and boundary lines create no wave");
+    }
+
     std::cout << "All parser and validator tests passed.\n";
     return EXIT_SUCCESS;
 }
