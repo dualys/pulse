@@ -1,4 +1,5 @@
 #include "pulse/plan/parser.hpp"
+#include "pulse/plan/validator.hpp"
 
 #include <fstream>
 #include <iostream>
@@ -36,6 +37,19 @@ int check_file(const std::string& path) {
         }
         std::cerr << "pulse: plan rejected (" << result.errors.size()
                   << " error(s)); nothing was executed\n";
+        return 1;
+    }
+
+    const pulse::plan::ValidationResult validation =
+        pulse::plan::validate_structure(result.plan);
+    if (!validation.ok()) {
+        for (const auto& issue : validation.issues) {
+            std::cerr << path << ':' << issue.location.line << ':'
+                      << issue.location.column << ": validation error: "
+                      << issue.message << '\n';
+        }
+        std::cerr << "pulse: plan rejected by structural validation ("
+                  << validation.issues.size() << " issue(s)); nothing was executed\n";
         return 1;
     }
 
