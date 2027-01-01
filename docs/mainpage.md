@@ -1,16 +1,17 @@
 # Pulse
 
-Pulse is a Unix command orchestrator written in C++20. It organizes commands
-into waves, sequential command sequences, and parallel branches.
+Pulse is a Unix command orchestrator written in C++20. It organizes commands into waves, sequential command sequences, and parallel branches.
 
 ## Current status
 
 The development version currently provides:
 - a `.pulse` file parser;
 - a structural validator;
-- the non-executing `pulse check` command.
+- the non-executing `pulse check` command;
+- a parser for named target groups;
+- a target resolver that expands groups and classifies local and SSH destinations.
 
-Local and remote execution are not yet implemented.
+Local and remote command execution are not implemented.
 
 ## Check a plan
 
@@ -18,9 +19,20 @@ Local and remote execution are not yet implemented.
 pulse check deploy.pulse
 ```
 
-The command loads the file, parses its syntax, checks structural invariants,
-and displays a summary. It rejects commands that invoke Pulse itself, but does
-not guarantee detection of every possible shell invocation. It runs no commands.
+The command parses the plan, checks structural invariants, and displays a summary. It runs no commands.
+
+## Target configuration
+
+The initial configuration format uses group sections:
+
+```ini
+[group production]
+targets = web1, web2
+```
+
+A plan can refer to this group with `<<< @production`. Group expansion preserves declaration order and rejects unknown groups and duplicate destinations after expansion.
+
+The configuration parser and resolver are currently exposed through the `pulse_targets` C++ library. They are not yet integrated into the CLI. They do not read OpenSSH configuration, resolve DNS, open connections, or execute commands.
 
 ## Plan syntax
 
@@ -33,7 +45,7 @@ git pull ++ make -j 8
 
 - `++` chains commands within the same sequence.
 - `//` starts a parallel sequence in the same wave.
-- `<<<` applies the targets to every sequence in the wave.
+- `<<<` applies targets to every sequence in the wave.
 - Without `<<<`, the target is the local machine.
 - A non-empty, non-comment physical line forms a wave.
 
@@ -45,11 +57,4 @@ git pull ++ make -j 8
 
 ## Security and limitations
 
-`pulse check` never executes the contents of the file. Structural validation
-does not check machine availability, resolve SSH aliases, or load groups from
-configuration yet.
-
-## API C++
-
-The public interfaces of the parser, plan model, and validator are documented
-in the API sections.
+`pulse check` never executes the contents of a plan. The target resolver performs no network access and does not verify host availability or SSH configuration.
