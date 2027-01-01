@@ -56,7 +56,7 @@ int main() {
     }
 
     {
-        const auto result = parse(R"(echo one ++ two // echo three \// four)");
+        const auto result = parse(R"(echo one \++ two \// echo three)");
         require(result.ok(), "escaped operators remain part of shell command text");
         require(result.plan.waves.size() == 1, "escaped operators do not create waves");
         require(result.plan.waves[0].sequences.size() == 1,
