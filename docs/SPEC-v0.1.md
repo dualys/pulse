@@ -81,7 +81,15 @@ La validation comporte plusieurs niveaux :
 3. résolution des alias et groupes dans la configuration ;
 4. contrôles de cohérence des options et des cibles.
 
-Le parser ne doit pas ouvrir de connexion ni lancer de processus.
+Le validateur structurel vérifie notamment qu'un plan contient au moins une vague,
+que chaque vague contient des séquences et que chaque séquence contient des
+commandes non vides. Il vérifie également la cohérence entre la présence de la
+clause de cibles et la liste de cibles, ainsi que l'absence de doublons.
+Il ne résout pas les alias SSH, ne vérifie pas le réseau et ne charge pas encore
+les groupes depuis un fichier de configuration.
+
+Le parser et le validateur ne doivent ouvrir aucune connexion ni lancer de processus.
+La commande `pulse check` exécute ces deux étapes et reste strictement non-exécutante.
 
 ## 4. Sessions et transports
 
