@@ -55,6 +55,23 @@ int main() {
                 "tilde remains command text");
     }
 
+    {
+        const auto result = parse(R"(echo one ++ two // echo three \// four)");
+        require(result.ok(), "escaped operators remain part of shell command text");
+        require(result.plan.waves.size() == 1, "escaped operators do not create waves");
+        require(result.plan.waves[0].sequences.size() == 1,
+                "escaped operators do not split parallel sequences");
+    }
+
+    {
+        const auto result = parse("first command ++ second command <<< host-a, host-b");
+        require(result.ok(), "source locations can be inspected on valid commands");
+        require(result.plan.waves[0].sequences[0].commands[0].location.line == 1,
+                "command source line is retained");
+        require(result.plan.waves[0].sequences[0].commands[1].location.column > 1,
+                "second command source column is retained");
+    }
+
     const auto expect_invalid = [&](const std::string& source, const char* message) {
         const auto result = parse(source);
         require(!result.ok(), message);
