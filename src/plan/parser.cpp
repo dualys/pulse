@@ -181,7 +181,8 @@ bool valid_target(std::string_view target) {
             const auto u = static_cast<unsigned char>(c);
             if (!(std::isxdigit(u) || c == ':' || c == '.')) return false;
         }
-        return host.find('[', 1) == std::string_view::npos &&
+        return host.find(':') != std::string_view::npos &&
+               host.find('[', 1) == std::string_view::npos &&
                host.find(']') == host.size() - 1;
     }
 
