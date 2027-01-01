@@ -28,21 +28,35 @@ Each non-empty, non-comment line represents a new wave. Blank lines and comments
 | `~` | Explicitly marks a new wave |
 | No `<<<` | Local execution |
 
-Example:
+A wave containing `A ++ B // C ++ D` consists of two parallel sequences: `A` followed by `B`, in parallel with `C` followed by `D`. Targets apply to the entire wave.
 
-```text
-apt update ++ apt upgrade -y <<< web1, web2
-uptime // free -h <<< web1, web2, db1
-git pull ++ make -j 8
+## Target configuration
+
+Pulse's initial target configuration format defines named groups of SSH destinations. Save the file as `pulse.conf`:
+
+```ini
+[group production]
+targets = web1, web2
+
+[group database]
+targets = db1
 ```
 
-A wave containing `A ++ B // C ++ D` consists of two parallel sequences: `A` followed by `B`, in parallel with `C` followed by `D`. Targets apply to the entire wave. Each sequence runs in its own persistent shell context on each targeted machine.
+Use a group in a plan by prefixing its name with `@`:
 
-A target can be an SSH alias or a Pulse group prefixed with `@`, for example `<<< web1, web2` or `<<< @production`. Resolving machines and groups is the responsibility of the configuration validator; it is not yet implemented in the parser.
+```text
+systemctl restart nginx <<< @production
+pg_isready <<< @database
+uptime
+```
+
+Group expansion preserves declaration order. Direct SSH destinations and group references can be combined, but duplicate destinations after expansion are rejected. A wave without an explicit `<<<` clause resolves to the local target.
+
+The current configuration and resolver APIs are available as the `pulse_targets` C++ library. They are not yet wired into the `pulse check` CLI. The resolver does not read OpenSSH configuration, resolve DNS, connect to hosts, or execute commands. Direct destination names are preserved for a future transport layer.
 
 ## Validation before execution
 
-The entire document must be parsed and validated before any execution or connection. A syntax error invalidates the entire plan: partial execution is not permitted.
+The entire document must be parsed and validated before any execution or connection. A syntax error invalidates the plan: partial execution is not permitted.
 
 Available CLI command:
 
@@ -50,33 +64,15 @@ Available CLI command:
 pulse check deploy.pulse
 ```
 
-This command checks exactly one file, displays diagnostics with their positions,
-and summarizes the numbers of waves, sequences, and commands. The equivalent
-options `pulse --check deploy.pulse` and `pulse -c deploy.pulse` are also available.
-Use `pulse --help` to display the CLI options.
+The command checks exactly one file, displays diagnostics with their positions, and summarizes the number of waves, sequences, and commands. The equivalent options `pulse --check deploy.pulse` and `pulse -c deploy.pulse` are also available. Use `pulse --help` to display the CLI options.
 
-Plans containing detectable literal invocations of Pulse are rejected. This
-check is best-effort: shell expansions, aliases, and scripts can invoke programs
-indirectly, so it is not a security boundary or a guarantee against recursion.
-The check never runs the plan's commands. Exit status `0` indicates a valid
-plan, `1` indicates a rejected plan, and `2` indicates an input or usage error.
-The `pulse exec -f` command is planned but not yet implemented.
+Plans containing detectable literal invocations of Pulse are rejected. This check is best-effort: shell expansions, aliases, and scripts can invoke programs indirectly, so it is not a security boundary or a guarantee against recursion. The check never runs the plan's commands.
 
-The initial parser is an independent C++ library. It does not execute commands or resolve machine aliases.
-
-## Planned architecture
-
-- A shared scheduling engine for local and remote targets.
-- A persistent shell session per sequence and machine during orchestration.
-- Local transport over a Unix socket.
-- Remote transport using the system OpenSSH client and its user configuration.
-- Separate stdout/stderr logs and a JSON report.
-- Session closure and cleanup of temporary resources at the end of orchestration.
+Exit status `0` indicates a valid plan, `1` indicates a rejected plan, and `2` indicates an input or usage error. The `pulse exec -f` command is planned but not yet implemented.
 
 ## Build
 
-Building requires CMake 3.20 or newer, a C++20 compiler, and the `cxxopts`
-header installed in the compiler's include path.
+Building requires CMake 3.20 or newer, a C++20 compiler, and the `cxxopts` header installed in the compiler's include path.
 
 ```sh
 cmake -S . -B build
@@ -84,14 +80,11 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-GitHub Actions runs these build and test checks on Ubuntu and macOS for every
-push and pull request. The workflow can also be started manually from the
-Actions tab.
+GitHub Actions runs build and test checks on Ubuntu and macOS for every push and pull request.
 
 ## Documentation
 
-Pulse uses Doxygen to generate HTML documentation and section 1 man pages.
-Doxygen is an optional development dependency; it is not required to build Pulse.
+Pulse uses Doxygen to generate HTML documentation and section 1 man pages. Doxygen is an optional development dependency.
 
 On Arch Linux:
 
@@ -101,9 +94,7 @@ cmake -S . -B build
 cmake --build build --target pulse-docs
 ```
 
-Generated files are written to `docs/generated/html` and `docs/generated/man`.
-Open `docs/generated/html/index.html` in a browser. The generated manual page
-can be read with:
+Generated files are written to `docs/generated/html` and `docs/generated/man`. Open `docs/generated/html/index.html` in a browser. The generated manual page can be read with:
 
 ```sh
 man -l docs/generated/man/man1/pulse.1
@@ -111,5 +102,4 @@ man -l docs/generated/man/man1/pulse.1
 
 ## Development status
 
-The initial stage implements the plan model, parser, structural validator, and
-check-only CLI. Transports, shell sessions, and the orchestrator will follow.
+The current development version includes the plan model, parser, structural validator, check-only CLI, target configuration parser, and target group resolver. Execution transports, persistent shell sessions, and orchestration are not implemented.
