@@ -1,39 +1,89 @@
 #include "pulse/plan/parser.hpp"
+
 #include <cstdlib>
 #include <iostream>
+#include <string>
 
-static void require(bool ok, const char* message) {
-    if (!ok) { std::cerr << "FAIL: " << message << '\n'; std::exit(EXIT_FAILURE); }
+namespace {
+void require(bool condition, const char* message) {
+    if (!condition) {
+        std::cerr << "FAIL: " << message << '\n';
+        std::exit(EXIT_FAILURE);
+    }
 }
+}
+
 int main() {
     using pulse::plan::parse;
-    auto r = parse(
-        "# deploy\n"
-        "apt update ++ apt upgrade -y <<< web1, web2\n"
-        "uptime // free -h <<< @production\n"
-        "git pull ++ make -j 8\n");
-    require(r.ok(), "valid plan parses");
-    require(r.plan.waves.size() == 3, "each non-empty line is a wave");
-    require(r.plan.waves[0].sequences.size() == 1, "++ remains in one sequence");
-    require(r.plan.waves[0].sequences[0].commands.size() == 2, "two sequential commands");
-    require(r.plan.waves[0].targets.size() == 2, "two machine targets");
-    require(r.plan.waves[1].sequences.size() == 2, "// creates parallel sequences");
-    require(r.plan.waves[1].targets[0] == "@production", "group alias preserved");
-    require(!r.plan.waves[2].has_explicit_targets, "no target clause means local");
 
-    r = parse("# comment\n\n echo 'a ++ b' // printf \"x <<< y\" <<< host1\n~\nwhoami\n");
-    require(r.ok(), "quoted operators and explicit separator parse");
-    require(r.plan.waves.size() == 2, "comments, blanks and tilde add no empty wave");
-    require(r.plan.waves[0].sequences.size() == 2, "quoted operators are not separators");
+    {
+        const auto result = parse(
+            "# deploy\n"
+            "apt update ++ apt upgrade -y <<< web1, web2\n"
+            "uptime // free -h <<< @production\n"
+            "git pull ++ make -j 8\n"
+            "~\n"
+            "systemctl status nginx <<< admin@[2001:db8::1]\n");
+        require(result.ok(), "valid plan parses");
+        require(result.plan.waves.size() == 4, "non-empty command lines create waves");
+        require(result.plan.waves[0].sequences.size() == 1, "++ stays in one sequence");
+        require(result.plan.waves[0].sequences[0].commands.size() == 2,
+                "++ creates two sequential commands");
+        require(result.plan.waves[0].targets.size() == 2, "multiple targets parse");
+        require(result.plan.waves[1].sequences.size() == 2, "// creates parallel sequences");
+        require(result.plan.waves[1].targets[0] == "@production", "group target is preserved");
+        require(!result.plan.waves[2].has_explicit_targets, "missing target means local");
+        require(result.plan.waves[3].targets[0] == "admin@[2001:db8::1]",
+                "bracketed IPv6 SSH destination is accepted");
+    }
 
-    r = parse("echo ok ++\n");
-    require(!r.ok() && r.plan.waves.empty(), "trailing operator invalidates whole plan");
-    r = parse("uptime <<< web1, , db1\n");
-    require(!r.ok() && r.plan.waves.empty(), "empty target invalidates whole plan");
-    r = parse("echo ~/src\n");
-    require(r.ok(), "tilde inside a command remains shell text");
-    r = parse("echo 'unterminated\n");
-    require(!r.ok(), "unterminated quote is rejected");
+    {
+        const auto result = parse(
+            "# comment\n"
+            "\n"
+            "echo 'a ++ b' // printf \"x <<< y\" <<< host1\n"
+            "echo ~/src\n"
+            "printf escaped\\ //literal\n"
+            "whoami # inline text is passed to the shell\n");
+        require(result.ok(), "quoted and ordinary shell syntax is preserved");
+        require(result.plan.waves.size() == 4, "comments and blank lines are ignored");
+        require(result.plan.waves[0].sequences.size() == 2,
+                "operators inside quotes do not split commands");
+        require(result.plan.waves[0].sequences[0].commands[0].text == "echo 'a ++ b'",
+                "quoted command text is preserved");
+        require(result.plan.waves[1].sequences[0].commands[0].text == "echo ~/src",
+                "tilde remains command text");
+    }
+
+    const auto expect_invalid = [&](const std::string& source, const char* message) {
+        const auto result = parse(source);
+        require(!result.ok(), message);
+        require(result.plan.waves.empty(), "invalid document never returns partial plan");
+        require(!result.errors.empty(), "invalid document reports diagnostics");
+    };
+
+    expect_invalid("echo ok ++\n", "trailing ++ is rejected");
+    expect_invalid("++ echo ok\n", "leading ++ is rejected");
+    expect_invalid("echo one ++ ++ echo two\n", "consecutive ++ is rejected");
+    expect_invalid("echo one //\n", "trailing // is rejected");
+    expect_invalid("echo one // // echo two\n", "consecutive // is rejected");
+    expect_invalid("<<< web1\n", "target clause without command is rejected");
+    expect_invalid("uptime <<<\n", "empty target list is rejected");
+    expect_invalid("uptime <<< web1, , db1\n", "empty target entry is rejected");
+    expect_invalid("uptime <<< web1, web1\n", "duplicate target is rejected");
+    expect_invalid("uptime <<< -oProxyCommand=bad\n", "option-like target is rejected");
+    expect_invalid("uptime <<< web1 <<< web2\n", "second target clause is rejected");
+    expect_invalid("echo 'unterminated\n", "unterminated quote is rejected");
+    expect_invalid("echo trailing\\\n", "trailing escape is rejected");
+
+    {
+        const auto result = parse("echo 'unterminated\nvalid command\n");
+        require(!result.ok(), "one bad line invalidates the complete file");
+        require(result.plan.waves.empty(), "no partial plan survives a later error");
+        require(result.errors.front().location.line == 1,
+                "diagnostic retains the source line");
+    }
 
     std::cout << "All parser tests passed.\n";
+    return EXIT_SUCCESS;
 }
