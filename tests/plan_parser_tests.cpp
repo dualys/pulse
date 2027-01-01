@@ -1,4 +1,5 @@
 #include "pulse/plan/parser.hpp"
+#include "pulse/plan/validator.hpp"
 
 #include <cstdlib>
 #include <iostream>
@@ -125,6 +126,43 @@ int main() {
                 "diagnostic retains the source line");
     }
 
-    std::cout << "All parser tests passed.\n";
+    {
+        pulse::plan::ExecutionPlan plan;
+        pulse::plan::Wave wave;
+        wave.location = {3, 1};
+        wave.sequences.push_back({{{"echo hello", {3, 1}}}});
+        wave.targets = {"web1", "db1"};
+        wave.has_explicit_targets = true;
+        plan.waves.push_back(wave);
+
+        const auto validation = pulse::plan::validate_structure(plan);
+        require(validation.ok(), "well-formed plan passes structural validation");
+    }
+
+    {
+        pulse::plan::ExecutionPlan plan;
+        const auto validation = pulse::plan::validate_structure(plan);
+        require(!validation.ok(), "empty plan fails structural validation");
+        require(validation.issues.front().message.find("no executable waves") !=
+                    std::string::npos,
+                "empty plan has a useful structural diagnostic");
+    }
+
+    {
+        pulse::plan::ExecutionPlan plan;
+        pulse::plan::Wave wave;
+        wave.location = {4, 1};
+        wave.has_explicit_targets = true;
+        wave.targets = {"web1", "web1"};
+        wave.sequences.push_back({{{"   ", {4, 5}}}});
+        plan.waves.push_back(wave);
+
+        const auto validation = pulse::plan::validate_structure(plan);
+        require(!validation.ok(), "invalid AST invariants fail structural validation");
+        require(validation.issues.size() >= 3,
+                "validator reports empty command, empty sequence content and duplicate targets");
+    }
+
+    std::cout << "All parser and validator tests passed.\n";
     return EXIT_SUCCESS;
 }
