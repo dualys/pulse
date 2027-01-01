@@ -6,12 +6,12 @@
 #include <string>
 
 namespace {
-void require(bool condition, const char* message) {
-    if (!condition) {
-        std::cerr << "FAIL: " << message << '\n';
-        std::exit(EXIT_FAILURE);
+    void require(const bool condition, const char *message) {
+        if (!condition) {
+            std::cerr << "FAIL: " << message << '\n';
+            std::exit(EXIT_FAILURE);
+        }
     }
-}
 }
 
 int main() {
@@ -92,7 +92,7 @@ int main() {
         require(result.plan.waves.empty(), "empty input produces an empty plan");
     }
 
-    const auto expect_invalid = [&](const std::string& source, const char* message) {
+    const auto expect_invalid = [&](const std::string &source, const char *message) {
         const auto result = parse(source);
         require(!result.ok(), message);
         require(result.plan.waves.empty(), "invalid document never returns partial plan");
@@ -118,6 +118,48 @@ int main() {
     expect_invalid("echo 'unterminated\n", "unterminated quote is rejected");
     expect_invalid("echo trailing\\\n", "trailing escape is rejected");
 
+    expect_invalid("pulse check nested.pulse\n", "direct recursive invocation is rejected");
+    expect_invalid("/usr/bin/pulse check nested.pulse\n", "path to pulse is rejected");
+    expect_invalid("'./pulse' check nested.pulse\n", "quoted executable is rejected");
+    expect_invalid("echo ok ++ pulse check nested.pulse\n", "later sequence command is checked");
+    expect_invalid("echo ok // pulse check nested.pulse\n", "parallel sequence command is checked");
+    expect_invalid("echo ok; pulse check nested.pulse\n", "shell command after separator is checked");
+    expect_invalid("echo ok | pulse check nested.pulse\n", "shell pipeline is checked");
+    expect_invalid("env FOO=bar pulse check nested.pulse\n", "env-wrapped invocation is rejected");
+    expect_invalid("sudo -u root pulse check nested.pulse\n", "sudo option arguments are skipped");
+    expect_invalid("/usr/bin/env -u NAME pulse check nested.pulse\n", "env path and option arguments are recognized");
+    expect_invalid("if pulse check nested.pulse; then echo ok; fi\n", "shell control statements are checked");
+    expect_invalid("pulse>output\n", "command followed immediately by redirection is checked");
+    expect_invalid("echo $(pulse check nested.pulse)\n", "command substitution is checked");
+    expect_invalid("echo \"$(pulse check nested.pulse)\"\n", "quoted substitution is checked");
+    expect_invalid("echo `pulse check nested.pulse`\n", "backtick substitution is checked");
+
+    require(parse("echo pulse /tmp/pulse/file.pulse\n").ok(),
+            "pulse in arguments and paths is not a recursive invocation");
+    require(parse("echo 'pulse check nested.pulse'\n").ok(),
+            "quoted literal is not a recursive invocation");
+    require(parse("echo ok <<< pulse-host\n").ok(),
+            "pulse in a target name is not a recursive invocation");
+    require(parse("pulseaudio --version\n").ok(),
+            "other executable names are not recursive invocations");
+    require(parse("sudo -u pulse echo ok\n").ok(),
+            "wrapper option arguments are not executable names");
+
+    {
+        const auto result = parse("echo ok ++  pulse check nested.pulse\n");
+        require(!result.ok() && result.errors.front().location.column == 13,
+                "recursive invocation diagnostic points to its command");
+    }
+
+    {
+        std::string nested = "echo ";
+        for (int i = 0; i < 130; ++i) nested += "$(echo ";
+        for (int i = 0; i < 130; ++i) nested += ')';
+        const auto result = parse(nested);
+        require(!result.ok() && result.errors.front().message.find("nesting limit") != std::string::npos,
+                "deeply nested command substitutions fail safely");
+    }
+
     {
         const auto result = parse("echo 'unterminated\nvalid command\n");
         require(!result.ok(), "one bad line invalidates the complete file");
@@ -129,7 +171,7 @@ int main() {
     {
         pulse::plan::ExecutionPlan plan;
         pulse::plan::Wave wave;
-        wave.location = {3, 1};
+        wave.location = {.line = 3, .column = 1};
         wave.sequences.push_back({{{"echo hello", {3, 1}}}});
         wave.targets = {"web1", "db1"};
         wave.has_explicit_targets = true;
@@ -144,24 +186,34 @@ int main() {
         const auto validation = pulse::plan::validate_structure(plan);
         require(!validation.ok(), "empty plan fails structural validation");
         require(validation.issues.front().message.find("no executable waves") !=
-                    std::string::npos,
+                std::string::npos,
                 "empty plan has a useful structural diagnostic");
     }
 
     {
         pulse::plan::ExecutionPlan plan;
         pulse::plan::Wave wave;
-        wave.location = {4, 1};
+        wave.location = {.line = 4, .column = 1};
         wave.has_explicit_targets = true;
         wave.targets = {"web1", "web1"};
-        wave.sequences.push_back({{{"   ", {4, 5}}}});
-        wave.sequences.push_back({});
+        wave.sequences.push_back({{{"   ", {.line = 4, .column = 5}},
+                                   {"", {.line = 4, .column = 12}}}});
+        wave.sequences.emplace_back();
         plan.waves.push_back(wave);
 
         const auto validation = pulse::plan::validate_structure(plan);
         require(!validation.ok(), "invalid AST invariants fail structural validation");
-        require(validation.issues.size() >= 3,
+        require(validation.issues.size() >= 4,
                 "validator reports empty command, empty sequence content and duplicate targets");
+        bool found_whitespace_command = false;
+        bool found_empty_command = false;
+        for (const auto &issue: validation.issues) {
+            if (issue.message.find("contains an empty command") == std::string::npos) continue;
+            found_whitespace_command |= issue.location.line == 4 && issue.location.column == 5;
+            found_empty_command |= issue.location.line == 4 && issue.location.column == 12;
+        }
+        require(found_whitespace_command, "whitespace command diagnostic points to its location");
+        require(found_empty_command, "empty command diagnostic points to its location");
     }
 
     std::cout << "All parser and validator tests passed.\n";

@@ -1,12 +1,12 @@
 # Pulse
 
-Pulse est un orchestrateur de commandes Unix écrit en C++20. Il organise des commandes locales et distantes en vagues, avec exécution séquentielle ou parallèle et collecte séparée des sorties.
+Pulse is a Unix command orchestrator written in C++20. It organizes local and remote commands into waves, with sequential or parallel execution and separate output capture.
 
-> Le projet est en développement. La grammaire et les interfaces de la v0.1 restent susceptibles d'évoluer.
+> The project is under development. The v0.1 grammar and interfaces are subject to change.
 
-## Plans d'exécution
+## Execution plans
 
-Les orchestrations complexes sont décrites dans un fichier `.pulse` :
+Complex orchestrations are described in a `.pulse` file:
 
 ```text
 # deploy.pulse
@@ -16,17 +16,17 @@ systemctl restart nginx <<< web1, web2
 uptime
 ```
 
-Chaque ligne non vide et non commentée représente une nouvelle vague. Les lignes vides et les commentaires ne créent pas de vague. Le séparateur explicite `~`, seul sur une ligne, marque également une frontière de vague.
+Each non-empty, non-comment line represents a new wave. Blank lines and comments do not create waves. The explicit `~` separator, alone on a line, also marks a wave boundary.
 
-| Opérateur | Signification |
+| Operator | Meaning |
 | --- | --- |
-| `++` | Commandes successives dans la même séquence et le même contexte shell |
-| `//` | Démarre une autre séquence, exécutée en parallèle dans la même vague |
-| `<<<` | Affecte toute la vague aux machines indiquées |
-| `~` | Marque explicitement une nouvelle vague |
-| Aucun `<<<` | Exécution locale |
+| `++` | Successive commands in the same sequence and shell context |
+| `//` | Starts another sequence, executed in parallel within the same wave |
+| `<<<` | Assigns the entire wave to the specified machines |
+| `~` | Explicitly marks a new wave |
+| No `<<<` | Local execution |
 
-Exemple :
+Example:
 
 ```text
 apt update ++ apt upgrade -y <<< web1, web2
@@ -34,43 +34,57 @@ uptime // free -h <<< web1, web2, db1
 git pull ++ make -j 8
 ```
 
-Une vague contenant `A ++ B // C ++ D` comporte deux séquences parallèles : `A` puis `B`, en parallèle avec `C` puis `D`. Les cibles s'appliquent à toute la vague. Chaque séquence est exécutée dans son propre contexte shell persistant sur chaque machine ciblée.
+A wave containing `A ++ B // C ++ D` consists of two parallel sequences: `A` followed by `B`, in parallel with `C` followed by `D`. Targets apply to the entire wave. Each sequence runs in its own persistent shell context on each targeted machine.
 
-Une cible peut être un alias SSH ou un groupe Pulse préfixé par `@`, par exemple `<<< web1, web2` ou `<<< @production`. La résolution effective des machines et des groupes appartient au validateur de configuration ; elle n'est pas encore implémentée dans le parser.
+A target can be an SSH alias or a Pulse group prefixed with `@`, for example `<<< web1, web2` or `<<< @production`. Resolving machines and groups is the responsibility of the configuration validator; it is not yet implemented in the parser.
 
-## Validation avant exécution
+## Validation before execution
 
-Le document complet doit être analysé et validé avant toute exécution ou connexion. Une erreur de syntaxe invalide le plan entier : aucune exécution partielle n'est autorisée.
+The entire document must be parsed and validated before any execution or connection. A syntax error invalidates the entire plan: partial execution is not permitted.
 
-Commande CLI disponible :
+Available CLI command:
 
 ```sh
 pulse check deploy.pulse
 ```
 
-Cette commande analyse le fichier, affiche les diagnostics avec leurs positions
-et résume le nombre de vagues, séquences et commandes. Elle ne lance jamais
-les commandes du plan. La commande `pulse exec -f` reste prévue, mais n'est
-pas encore implémentée.
+This command checks exactly one file, displays diagnostics with their positions,
+and summarizes the numbers of waves, sequences, and commands. The equivalent
+options `pulse --check deploy.pulse` and `pulse -c deploy.pulse` are also available.
+Use `pulse --help` to display the CLI options.
 
-Le parser de la première étape est une bibliothèque C++ indépendante. Il ne lance aucune commande et ne résout pas les alias de machines.
+Plans containing detectable literal invocations of Pulse are rejected. This
+check is best-effort: shell expansions, aliases, and scripts can invoke programs
+indirectly, so it is not a security boundary or a guarantee against recursion.
+The check never runs the plan's commands. Exit status `0` indicates a valid
+plan, `1` indicates a rejected plan, and `2` indicates an input or usage error.
+The `pulse exec -f` command is planned but not yet implemented.
 
-## Architecture visée
+The initial parser is an independent C++ library. It does not execute commands or resolve machine aliases.
 
-- Un moteur de planification commun pour les cibles locales et distantes.
-- Une session shell persistante par séquence et par machine pendant l'orchestration.
-- Un transport local par socket Unix.
-- Un transport distant s'appuyant sur le client OpenSSH du système et sa configuration utilisateur.
-- Des journaux stdout/stderr séparés et un rapport JSON.
-- Fermeture des sessions et nettoyage des ressources temporaires à la fin de l'orchestration.
+## Planned architecture
 
-## Construction
+- A shared scheduling engine for local and remote targets.
+- A persistent shell session per sequence and machine during orchestration.
+- Local transport over a Unix socket.
+- Remote transport using the system OpenSSH client and its user configuration.
+- Separate stdout/stderr logs and a JSON report.
+- Session closure and cleanup of temporary resources at the end of orchestration.
+
+## Build
+
+Building requires CMake 3.20 or newer, a C++20 compiler, and the `cxxopts`
+header installed in the compiler's include path.
 
 ```sh
 cmake -S . -B build
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
+
+GitHub Actions runs these build and test checks on Ubuntu and macOS for every
+push and pull request. The workflow can also be started manually from the
+Actions tab.
 
 ## Documentation
 
@@ -93,6 +107,7 @@ can be read with:
 man -l docs/generated/man/man1/pulse.1
 ```
 
-## État du développement
+## Development status
 
-La première étape implémente le modèle de plan et le parser de fichiers. Les transports, sessions shell, orchestrateur et interface viendront ensuite.
+The initial stage implements the plan model, parser, structural validator, and
+check-only CLI. Transports, shell sessions, and the orchestrator will follow.

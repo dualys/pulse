@@ -1,27 +1,28 @@
 # Pulse
 
-Pulse est un orchestrateur de commandes Unix en C++20. Il organise les commandes
-dans des vagues, des séquences séquentielles et des branches parallèles.
+Pulse is a Unix command orchestrator written in C++20. It organizes commands
+into waves, sequential command sequences, and parallel branches.
 
-## État actuel
+## Current status
 
-La version de développement fournit actuellement :
-- un parser de fichiers `.pulse` ;
-- un validateur structurel ;
-- la commande non-exécutante `pulse check`.
+The development version currently provides:
+- a `.pulse` file parser;
+- a structural validator;
+- the non-executing `pulse check` command.
 
-L'exécution locale et distante n'est pas encore implémentée.
+Local and remote execution are not yet implemented.
 
-## Vérifier un plan
+## Check a plan
 
 ```sh
 pulse check deploy.pulse
 ```
 
-La commande charge le fichier, analyse sa syntaxe, vérifie les invariants
-structurels et affiche un résumé. Elle ne lance aucune commande.
+The command loads the file, parses its syntax, checks structural invariants,
+and displays a summary. It rejects commands that invoke Pulse itself, but does
+not guarantee detection of every possible shell invocation. It runs no commands.
 
-## Syntaxe d'un plan
+## Plan syntax
 
 ```text
 apt update ++ apt upgrade -y <<< web1, web2
@@ -30,25 +31,25 @@ uptime // free -h <<< @production
 git pull ++ make -j 8
 ```
 
-- `++` enchaîne les commandes dans une même séquence.
-- `//` démarre une séquence parallèle dans la même vague.
-- `<<<` applique les cibles à toutes les séquences de la vague.
-- Sans `<<<`, la cible est la machine locale.
-- Une ligne physique non vide et non commentée forme une vague.
+- `++` chains commands within the same sequence.
+- `//` starts a parallel sequence in the same wave.
+- `<<<` applies the targets to every sequence in the wave.
+- Without `<<<`, the target is the local machine.
+- A non-empty, non-comment physical line forms a wave.
 
-## Codes de sortie
+## Exit codes
 
-- `0` : le plan est syntaxiquement et structurellement valide.
-- `1` : le plan contient une erreur de syntaxe ou de structure.
-- `2` : erreur d'utilisation ou impossibilité de lire le fichier.
+- `0`: the plan is syntactically and structurally valid.
+- `1`: the plan contains a syntax or structural error.
+- `2`: a usage error occurred or the file could not be read.
 
-## Sécurité et limites
+## Security and limitations
 
-`pulse check` n'exécute jamais le contenu du fichier. La validation structurelle
-ne vérifie pas la disponibilité des machines, ne résout pas les alias SSH et
-ne charge pas encore les groupes depuis une configuration.
+`pulse check` never executes the contents of the file. Structural validation
+does not check machine availability, resolve SSH aliases, or load groups from
+configuration yet.
 
 ## API C++
 
-Les interfaces publiques du parser, du modèle de plan et du validateur sont
-documentées dans les sections API.
+The public interfaces of the parser, plan model, and validator are documented
+in the API sections.
