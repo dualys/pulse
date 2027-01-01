@@ -29,7 +29,7 @@ namespace pulse::config {
 
         bool valid_target(const std::string_view target) {
             if (target.empty() || target.front() == '-' || target.front() == '@') return false;
-            if (target.find_first_of(" \t,[]") != std::string_view::npos) return false;
+            if (target.find_first_of(" \t,") != std::string_view::npos) return false;
             if (target.find('@') != target.rfind('@') && target.find('@') != std::string_view::npos)
                 return false;
             return true;
