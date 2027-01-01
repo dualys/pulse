@@ -57,8 +57,9 @@ namespace pulse::config {
                                       "invalid group name");
                             current_group = static_cast<std::size_t>(-1);
                         } else {
-                            const auto duplicate = std::ranges::find_if(
-                                result.config.groups, [&](const TargetGroup &group) {
+                            const auto duplicate = std::find_if(
+                                result.config.groups.begin(), result.config.groups.end(),
+                                [&](const TargetGroup &group) {
                                     return group.name == name;
                                 });
                             if (duplicate != result.config.groups.end()) {
@@ -99,8 +100,10 @@ namespace pulse::config {
                             if (!internal::is_valid_ssh_destination(target)) {
                                 add_issue(result, line_number, column + equals + 2 + begin,
                                           "invalid or empty SSH destination in group");
-                            } else if (std::ranges::find(result.config.groups[current_group].targets,
-                                                        target) != result.config.groups[current_group].targets.end()) {
+                            } else if (std::find(result.config.groups[current_group].targets.begin(),
+                                                result.config.groups[current_group].targets.end(),
+                                                target) !=
+                                       result.config.groups[current_group].targets.end()) {
                                 add_issue(result, line_number, column + equals + 2 + begin,
                                           "duplicate SSH destination '" + target + "'");
                             } else {

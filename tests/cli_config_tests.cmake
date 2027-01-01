@@ -1,3 +1,5 @@
+cmake_minimum_required(VERSION 3.20)
+
 if (NOT DEFINED PULSE_EXECUTABLE OR NOT DEFINED TEST_DIRECTORY OR NOT DEFINED CLI_SCENARIO)
     message(FATAL_ERROR "PULSE_EXECUTABLE, TEST_DIRECTORY, and CLI_SCENARIO must be provided")
 endif ()
@@ -62,6 +64,7 @@ endfunction()
 
 set(valid_config "${test_root}/valid.conf")
 file(WRITE "${valid_config}" "[group production]\ntargets = web1\n")
+set(expected_diagnostic "")
 
 if (CLI_SCENARIO STREQUAL "valid_config")
     run_cli(0 "explicit valid configuration" check "${group_plan}" --config "${valid_config}")

@@ -294,7 +294,7 @@ namespace pulse::plan {
                 if (!internal::is_valid_plan_target(target)) {
                     add_error(errors, target_location,
                               "invalid or empty machine target in target list");
-                } else if (std::ranges::find(wave.targets, target) !=
+                } else if (std::find(wave.targets.begin(), wave.targets.end(), target) !=
                            wave.targets.end()) {
                     add_error(errors, target_location,
                               "duplicate machine target '" + target + "'");

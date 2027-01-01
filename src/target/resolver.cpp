@@ -8,7 +8,7 @@ namespace pulse::target {
     namespace {
         const config::TargetGroup *find_group(const config::Config &config,
                                               const std::string &name) {
-            const auto found = std::ranges::find_if(config.groups,
+            const auto found = std::find_if(config.groups.begin(), config.groups.end(),
                 [&](const config::TargetGroup &group) { return group.name == name; });
             return found == config.groups.end() ? nullptr : &*found;
         }
@@ -20,7 +20,7 @@ namespace pulse::target {
 
         bool append_ssh(ResolvedWave &wave, const std::string &name,
                         ResolutionResult &result, const plan::SourceLocation location) {
-            const auto duplicate = std::ranges::find_if(wave.targets,
+            const auto duplicate = std::find_if(wave.targets.begin(), wave.targets.end(),
                 [&](const ResolvedTarget &target) {
                     return target.kind == TargetKind::Ssh && target.name == name;
                 });

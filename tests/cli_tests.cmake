@@ -1,3 +1,5 @@
+cmake_minimum_required(VERSION 3.20)
+
 if (NOT DEFINED PULSE_EXECUTABLE OR NOT DEFINED TEST_DIRECTORY)
     message(FATAL_ERROR "PULSE_EXECUTABLE and TEST_DIRECTORY must be provided")
 endif ()

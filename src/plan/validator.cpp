@@ -9,7 +9,7 @@
 namespace pulse::plan {
     namespace {
         bool is_blank(std::string_view value) {
-            return std::ranges::all_of(value, [](const char c) {
+            return std::all_of(value.begin(), value.end(), [](const char c) {
                 const auto u = static_cast<unsigned char>(c);
                 return std::isspace(u) != 0;
             });

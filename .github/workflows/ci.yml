@@ -29,6 +29,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y cmake g++ libcxxopts-dev
 
+      - name: Report compiler and standard library
+        run: |
+          c++ --version
+          cmake --version
+          printf '#include <version>\n' | c++ -std=c++20 -dM -E -x c++ - | awk '/^#define (_LIBCPP_VERSION|__GLIBCXX__) /'
+
       - name: Install macOS dependencies
         if: runner.os == 'macOS'
         run: brew install cmake cxxopts
@@ -39,7 +45,7 @@ jobs:
 
       - name: Configure on macOS
         if: runner.os == 'macOS'
-        run: cmake -S . -B build -DPULSE_BUILD_TESTS=ON -DCMAKE_CXX_FLAGS="-I$(brew --prefix cxxopts)/include"
+        run: cmake -S . -B build -DPULSE_BUILD_TESTS=ON -DCXXOPTS_INCLUDE_DIR="$(brew --prefix cxxopts)/include"
 
       - name: Build
         run: cmake --build build --parallel 2
@@ -59,6 +65,11 @@ jobs:
         with:
           prepare: pkg install -y cmake cxxopts
           run: |
+            pkg info cmake cxxopts
+            c++ --version
+            cmake --version
+            printf '#include <version>\n' | c++ -std=c++20 -dM -E -x c++ - | awk '/^#define (_LIBCPP_VERSION|__GLIBCXX__) /'
+            test -f /usr/local/include/cxxopts.hpp
             cmake -S . -B build -DPULSE_BUILD_TESTS=ON
             cmake --build build --parallel 2
             ctest --test-dir build --output-on-failure
@@ -73,8 +84,21 @@ jobs:
       - name: Build and test on OpenBSD
         uses: vmactions/openbsd-vm@v1
         with:
-          prepare: pkg_add cmake cxxopts
+          prepare: pkg_add -I cmake
           run: |
+            install -d /usr/local/include
+            ftp -o /usr/local/include/cxxopts.hpp https://raw.githubusercontent.com/jarro2783/cxxopts/v3.3.1/include/cxxopts.hpp
+            expected_sha256=80c35bb692f44a4cae5fc47f3a2dbe7138fa268f26340f5ab556d8fd07edbb6d
+            actual_sha256=$(sha256 -q /usr/local/include/cxxopts.hpp)
+            if [ "$actual_sha256" != "$expected_sha256" ]; then
+              echo "cxxopts v3.3.1 header checksum mismatch" >&2
+              exit 1
+            fi
+            pkg_info cmake
+            echo "cxxopts v3.3.1 installed from the pinned upstream header"
+            c++ --version
+            cmake --version
+            printf '#include <version>\n' | c++ -std=c++20 -dM -E -x c++ - | awk '/^#define (_LIBCPP_VERSION|__GLIBCXX__) /'
             cmake -S . -B build -DPULSE_BUILD_TESTS=ON
             cmake --build build --parallel 2
             ctest --test-dir build --output-on-failure
@@ -91,6 +115,11 @@ jobs:
         with:
           prepare: /usr/sbin/pkg_add cmake cxxopts
           run: |
+            pkg_info cmake cxxopts
+            c++ --version
+            cmake --version
+            printf '#include <version>\n' | c++ -std=c++20 -dM -E -x c++ - | awk '/^#define (_LIBCPP_VERSION|__GLIBCXX__) /'
+            test -f /usr/pkg/include/cxxopts.hpp
             cmake -S . -B build -DPULSE_BUILD_TESTS=ON
             cmake --build build --parallel 2
             ctest --test-dir build --output-on-failure
@@ -107,6 +136,11 @@ jobs:
         with:
           prepare: pkg install -y cmake cxxopts
           run: |
+            pkg info cmake cxxopts
+            c++ --version
+            cmake --version
+            printf '#include <version>\n' | c++ -std=c++20 -dM -E -x c++ - | awk '/^#define (_LIBCPP_VERSION|__GLIBCXX__) /'
+            test -f /usr/local/include/cxxopts.hpp
             cmake -S . -B build -DPULSE_BUILD_TESTS=ON
             cmake --build build --parallel 2
             ctest --test-dir build --output-on-failure
