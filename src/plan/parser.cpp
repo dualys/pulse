@@ -97,19 +97,6 @@ bool valid_target(std::string_view target) {
     return true;
 }
 
-bool has_unquoted_tilde(std::string_view line) {
-    char quote = '\0'; bool escaped = false;
-    for (char c : line) {
-        if (escaped) { escaped = false; continue; }
-        if (c == '\\' && quote != '\'') { escaped = true; continue; }
-        if (quote == '\'') { if (c == '\'') quote = '\0'; continue; }
-        if (quote != '\0') { if (c == quote) quote = '\0'; continue; }
-        if (c == '\'' || c == '"') quote = c;
-        else if (c == '~') return true;
-    }
-    return false;
-}
-
 void parse_line(std::string_view line, std::size_t line_no,
                 ExecutionPlan& plan, std::vector<ParseError>& errors) {
     auto tokens = scan(line, line_no, errors);
@@ -179,9 +166,10 @@ ParseResult parse(std::string_view input) {
         if (!stripped.empty() && stripped.front() != '#') {
             if (stripped == "~") {
                 // Explicit wave boundary; physical lines already delimit waves.
-            } else if (has_unquoted_tilde(line)) {
-                error(result.errors, {line_no, 1}, "'~' must appear alone on its own line");
             } else {
+                // A tilde embedded in a command is ordinary shell text (for
+                // example ~/src). Only a line containing exactly "~" is a
+                // Pulse wave marker.
                 parse_line(line, line_no, result.plan, result.errors);
             }
         }
