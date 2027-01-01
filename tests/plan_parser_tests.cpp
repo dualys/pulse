@@ -30,8 +30,8 @@ int main() {
     require(!r.ok() && r.plan.waves.empty(), "trailing operator invalidates whole plan");
     r = parse("uptime <<< web1, , db1\n");
     require(!r.ok() && r.plan.waves.empty(), "empty target invalidates whole plan");
-    r = parse("echo one ~ echo two\n");
-    require(!r.ok(), "inline tilde is rejected");
+    r = parse("echo ~/src\n");
+    require(r.ok(), "tilde inside a command remains shell text");
     r = parse("echo 'unterminated\n");
     require(!r.ok(), "unterminated quote is rejected");
 
