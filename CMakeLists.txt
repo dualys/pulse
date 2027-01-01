@@ -3,6 +3,9 @@ project(Pulse VERSION 0.1.0 LANGUAGES CXX)
 option(PULSE_BUILD_TESTS "Build Pulse tests" ON)
 
 add_library(pulse_plan src/plan/parser.cpp src/plan/validator.cpp)
+target_include_directories(pulse_plan PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+target_compile_features(pulse_plan PUBLIC cxx_std_20)
+
 add_library(pulse_targets
     src/config/config.cpp
     src/target/resolver.cpp
@@ -12,8 +15,6 @@ target_include_directories(pulse_targets PUBLIC
 )
 target_link_libraries(pulse_targets PUBLIC pulse_plan)
 target_compile_features(pulse_targets PUBLIC cxx_std_20)
-target_include_directories(pulse_plan PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
-target_compile_features(pulse_plan PUBLIC cxx_std_20)
 
 add_executable(pulse src/cli/main.cpp)
 target_link_libraries(pulse PRIVATE pulse_plan)
