@@ -47,6 +47,16 @@ Les cibles sont séparées par des virgules et peuvent être :
 
 La résolution des groupes et alias est une étape de validation distincte du parsing. Pulse doit pouvoir réutiliser la configuration OpenSSH de l'utilisateur (`~/.ssh/config`) pour les connexions distantes.
 
+Règles lexicales appliquées par le parser v0.1 :
+- Les opérateurs Pulse sont reconnus uniquement hors des chaînes entre apostrophes ou guillemets doubles, et lorsqu'ils ne sont pas échappés.
+- Le texte des commandes est conservé pour le shell ; le parser ne cherche pas à valider la syntaxe shell.
+- Les noms de groupes commencent par `@` et contiennent uniquement des lettres, chiffres, `_`, `-` ou `.`.
+- Une destination SSH accepte un alias/nom d'hôte ou la forme `utilisateur@hôte`. Les IPv6 littérales entre crochets sont acceptées sous la forme `utilisateur@[2001:db8::1]`.
+- Les entrées vides, les cibles commençant par `-`, les crochets incomplets et les doublons sont rejetés.
+- La résolution DNS, la validité réelle des hôtes, les ports, les alias SSH et l'existence des groupes restent hors du parser.
+
+Les erreurs de parsing invalident le document complet. Le résultat ne contient alors aucune vague exploitable.
+
 ### 2.3 Sémantique combinée
 
 `A ++ B // C ++ D` représente deux séquences parallèles :
