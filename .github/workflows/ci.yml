@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y cmake g++ libcxxopts-dev
+
+      - name: Install macOS dependencies
+        if: runner.os == 'macOS'
+        run: brew install cmake cxxopts
+
+      - name: Configure on Linux
+        if: runner.os == 'Linux'
+        run: cmake -S . -B build -DPULSE_BUILD_TESTS=ON
+
+      - name: Configure on macOS
+        if: runner.os == 'macOS'
+        run: cmake -S . -B build -DPULSE_BUILD_TESTS=ON -DCMAKE_CXX_FLAGS="-I$(brew --prefix cxxopts)/include"
+
+      - name: Build
+        run: cmake --build build --parallel 2
+
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure
