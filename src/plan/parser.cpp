@@ -15,6 +15,8 @@ namespace pulse::plan {
             TokenKind kind;
             std::string text;
             SourceLocation location;
+            // Targets only: location is the list, this is the '<<<' itself.
+            std::size_t operator_column{0};
         };
 
         bool is_space(const char c) noexcept {
@@ -162,11 +164,24 @@ namespace pulse::plan {
             std::string current;
             char quote = '\0';
             bool escaped = false;
+            std::size_t quote_column = 1;
             std::size_t command_column = 1;
             bool command_has_content = false;
 
             auto flush_command = [&](const std::size_t next_column) {
-                if (const std::string value = trim(current); !value.empty()) {
+                std::string value = trim(current);
+                // Trimming must not remove a blank that the user escaped.
+                const std::size_t last_other = value.find_last_not_of('\\');
+                const std::size_t backslashes = value.size() -
+                        (last_other == std::string::npos ? 0 : last_other + 1);
+                if (backslashes % 2 != 0) {
+                    std::size_t start = 0;
+                    while (start < current.size() && is_space(current[start])) ++start;
+                    if (start + value.size() < current.size()) {
+                        value.push_back(current[start + value.size()]);
+                    }
+                }
+                if (!value.empty()) {
                     tokens.push_back({
                         .kind = TokenKind::Command, .text = value,
                         .location = {.line = line_number, .column = command_column}
@@ -195,6 +210,7 @@ namespace pulse::plan {
                 }
 
                 if (c == '\\' && quote != '\'') {
+                    if (!command_has_content) command_column = i + 1;
                     current.push_back(c);
                     escaped = true;
                     command_has_content = true;
@@ -211,6 +227,7 @@ namespace pulse::plan {
                 if (c == '\'' || c == '"') {
                     if (!command_has_content) command_column = i + 1;
                     quote = c;
+                    quote_column = i + 1;
                     current.push_back(c);
                     command_has_content = true;
                     continue;
@@ -219,12 +236,22 @@ namespace pulse::plan {
                 if (i + 2 < line.size() && c == '<' &&
                     line[i + 1] == '<' && line[i + 2] == '<') {
                     flush_command(i + 1);
-                    const std::string_view raw_targets = line.substr(i + 3);
+                    std::string_view raw_targets = line.substr(i + 3);
+                    // Quotes and escapes are never valid in targets, so a '<<<'
+                    // preceded by one is left to target validation.
+                    if (const auto second = raw_targets.find("<<<");
+                        second != std::string_view::npos &&
+                        raw_targets.substr(0, second).find_first_of("'\"\\") == std::string_view::npos) {
+                        add_error(errors, {.line = line_number, .column = i + 4 + second},
+                                  "only one '<<<' clause is allowed per wave");
+                        raw_targets = raw_targets.substr(0, second);
+                    }
                     std::size_t leading = 0;
                     while (leading < raw_targets.size() && is_space(raw_targets[leading])) ++leading;
                     tokens.push_back({
                         .kind = TokenKind::Targets, .text = trim(raw_targets),
-                        .location = {.line = line_number, .column = i + 4 + leading}
+                        .location = {.line = line_number, .column = i + 4 + leading},
+                        .operator_column = i + 1
                     });
                     return tokens;
                 }
@@ -259,7 +286,7 @@ namespace pulse::plan {
                           "line ends with an escape character");
             }
             if (quote != '\0') {
-                add_error(errors, {.line = line_number, .column = line.size()},
+                add_error(errors, {.line = line_number, .column = quote_column},
                           "unterminated quoted string");
             }
 
@@ -321,22 +348,14 @@ namespace pulse::plan {
 
             for (std::size_t i = 0; i < tokens.size(); ++i) {
                 const Token &token = tokens[i];
+                // The lexer makes the target list the last token of a line.
                 if (token.kind == TokenKind::Targets) {
-                    if (targets_seen) {
-                        add_error(errors, {.line = token.location.line, .column = token.location.column},
-                                  "only one '<<<' clause is allowed per wave");
-                        continue;
-                    }
                     targets_seen = true;
                     if (expecting_command) {
-                        add_error(errors, token.location,
+                        add_error(errors, {.line = line_number, .column = token.operator_column},
                                   "'<<<' must follow a non-empty command");
                     }
                     parse_targets(token, wave, errors);
-                    if (i + 1 != tokens.size()) {
-                        add_error(errors, token.location,
-                                  "nothing may follow the target list");
-                    }
                     break;
                 }
 
@@ -374,16 +393,10 @@ namespace pulse::plan {
                 }
             }
 
-            if (expecting_command) {
+            // With a '<<<' clause, the missing command is already reported there.
+            if (expecting_command && !targets_seen) {
                 add_error(errors, {.line = line_number, .column = line.size() + 1},
                           "plan line ends with an operator or contains no command");
-            }
-
-            for (const auto &[commands]: wave.sequences) {
-                if (commands.empty()) {
-                    add_error(errors, wave.location,
-                              "parallel sequence must contain at least one command");
-                }
             }
 
             if (errors.size() == errors_before) {
@@ -402,7 +415,8 @@ namespace pulse::plan {
             const std::size_t end = newline == std::string_view::npos
                                         ? input.size()
                                         : newline;
-            const std::string_view line = input.substr(offset, end - offset);
+            std::string_view line = input.substr(offset, end - offset);
+            if (line.ends_with('\r')) line.remove_suffix(1);
 
             // Only full-line comments are comments. '#' inside a command is passed
             // through unchanged because it may be meaningful to the user's shell.
