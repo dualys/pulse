@@ -16,7 +16,15 @@ target_include_directories(pulse_targets PUBLIC
 target_link_libraries(pulse_targets PUBLIC pulse_plan)
 target_compile_features(pulse_targets PUBLIC cxx_std_20)
 
+# cxxopts is a header-only CLI dependency. Locate its header explicitly so
+# package-manager prefixes such as /usr/local on FreeBSD are handled.
+find_path(CXXOPTS_INCLUDE_DIR
+    NAMES cxxopts.hpp
+    REQUIRED
+)
+
 add_executable(pulse src/cli/main.cpp)
+target_include_directories(pulse PRIVATE "${CXXOPTS_INCLUDE_DIR}")
 target_link_libraries(pulse PRIVATE pulse_plan)
 target_compile_features(pulse PRIVATE cxx_std_20)
 
