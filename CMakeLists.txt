@@ -3,6 +3,15 @@ project(Pulse VERSION 0.1.0 LANGUAGES CXX)
 option(PULSE_BUILD_TESTS "Build Pulse tests" ON)
 
 add_library(pulse_plan src/plan/parser.cpp src/plan/validator.cpp)
+add_library(pulse_targets
+    src/config/config.cpp
+    src/target/resolver.cpp
+)
+target_include_directories(pulse_targets PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+)
+target_link_libraries(pulse_targets PUBLIC pulse_plan)
+target_compile_features(pulse_targets PUBLIC cxx_std_20)
 target_include_directories(pulse_plan PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_compile_features(pulse_plan PUBLIC cxx_std_20)
 
@@ -12,6 +21,7 @@ target_compile_features(pulse PRIVATE cxx_std_20)
 
 if (CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(pulse_plan PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(pulse_targets PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(pulse PRIVATE -Wall -Wextra -Wpedantic)
 endif ()
 
@@ -20,6 +30,10 @@ if (PULSE_BUILD_TESTS)
     add_executable(pulse_plan_tests tests/plan_parser_tests.cpp)
     target_link_libraries(pulse_plan_tests PRIVATE pulse_plan)
     add_test(NAME pulse_plan_tests COMMAND pulse_plan_tests)
+
+    add_executable(pulse_target_tests tests/target_resolver_tests.cpp)
+    target_link_libraries(pulse_target_tests PRIVATE pulse_targets)
+    add_test(NAME pulse_target_tests COMMAND pulse_target_tests)
 
     add_test(NAME pulse_cli_tests
             COMMAND ${CMAKE_COMMAND}
