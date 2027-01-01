@@ -1,5 +1,7 @@
 # Pulse
 
+[![CI](https://github.com/dualys/pulse/actions/workflows/ci.yml/badge.svg)](https://github.com/dualys/pulse/actions/workflows/ci.yml)
+
 Pulse is a Unix command orchestrator written in C++20. It organizes local and remote commands into waves, with sequential or parallel execution and separate output capture.
 
 > The project is under development. The v0.1 grammar and interfaces are subject to change.
