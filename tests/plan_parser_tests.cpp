@@ -75,7 +75,7 @@ int main() {
     {
         const auto result = parse("uptime <<< host-a, invalid/host");
         require(!result.ok(), "invalid target is rejected");
-        require(result.errors.front().location.column == 22,
+        require(result.errors.front().location.column == 20,
                 "target diagnostics point to the target entry");
     }
 
@@ -110,6 +110,7 @@ int main() {
     expect_invalid("uptime <<< -oProxyCommand=bad\n", "option-like target is rejected");
     expect_invalid("uptime <<< web[1]\n", "partial target brackets are rejected");
     expect_invalid("uptime <<< web[]\n", "empty bracketed host is rejected");
+    expect_invalid("uptime <<< user@[abc]\n", "bracketed host without IPv6 separator is rejected");
     expect_invalid("uptime <<< user@@host\n", "multiple user separators are rejected");
     expect_invalid("uptime <<< @bad/group\n", "group names reject path separators");
     expect_invalid("uptime <<< web1 <<< web2\n", "second target clause is rejected");
