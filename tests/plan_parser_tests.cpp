@@ -72,6 +72,25 @@ int main() {
                 "second command source column is retained");
     }
 
+    {
+        const auto result = parse("uptime <<< host-a, invalid/host");
+        require(!result.ok(), "invalid target is rejected");
+        require(result.errors.front().location.column == 22,
+                "target diagnostics point to the target entry");
+    }
+
+    {
+        const auto result = parse("echo one ++ echo two\\r\\nwhoami");
+        require(result.ok(), "CRLF input and a final line without newline are accepted");
+        require(result.plan.waves.size() == 2, "CRLF line endings preserve wave boundaries");
+    }
+
+    {
+        const auto result = parse("");
+        require(result.ok(), "empty input is syntactically valid");
+        require(result.plan.waves.empty(), "empty input produces an empty plan");
+    }
+
     const auto expect_invalid = [&](const std::string& source, const char* message) {
         const auto result = parse(source);
         require(!result.ok(), message);
@@ -89,6 +108,10 @@ int main() {
     expect_invalid("uptime <<< web1, , db1\n", "empty target entry is rejected");
     expect_invalid("uptime <<< web1, web1\n", "duplicate target is rejected");
     expect_invalid("uptime <<< -oProxyCommand=bad\n", "option-like target is rejected");
+    expect_invalid("uptime <<< web[1]\n", "partial target brackets are rejected");
+    expect_invalid("uptime <<< web[]\n", "empty bracketed host is rejected");
+    expect_invalid("uptime <<< user@@host\n", "multiple user separators are rejected");
+    expect_invalid("uptime <<< @bad/group\n", "group names reject path separators");
     expect_invalid("uptime <<< web1 <<< web2\n", "second target clause is rejected");
     expect_invalid("echo 'unterminated\n", "unterminated quote is rejected");
     expect_invalid("echo trailing\\\n", "trailing escape is rejected");
