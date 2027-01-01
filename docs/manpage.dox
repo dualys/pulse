@@ -1,40 +1,52 @@
 /**
 @page pulse pulse
-@brief Vérifier un plan Pulse
+@brief Check a Pulse execution plan
 
 @section synopsis SYNOPSIS
 
-Bpulse checkP IFILE.pulseP
+\fBpulse check\fP \fIFILE.pulse\fP
 
 @section description DESCRIPTION
 
-Bpulse checkP lit un fichier de plan Pulse, analyse sa syntaxe et vérifie
-la cohérence structurelle du plan. La commande affiche un résumé du nombre
-de vagues, de séquences et de commandes.
+\fBpulse check\fP reads a Pulse plan file, parses its syntax, and checks
+the plan's structural consistency. It displays the number of waves, sequences,
+and commands.
 
-Cette commande est strictement non-exécutante : aucune commande du plan
-n'est lancée et aucune connexion distante n'est ouverte.
+This command does not execute plan commands or open remote connections.
 
-@section syntax SYNTAXE
+@section syntax PLAN SYNTAX
 
-Les opérateurs disponibles dans un fichier de plan sont :
+The operators available in a plan file are:
 
-- B++P : enchaîne les commandes dans une même séquence.
-- B//P : démarre une séquence parallèle dans la même vague.
-- B<<<P : affecte les cibles à toute la vague.
-- Sans B<<<P, la vague cible la machine locale.
+- \fB++\fP: chain commands in one sequence.
+- \fB//\fP: start a parallel sequence in the same wave.
+- \fB<<<\fP: assign targets to the entire wave.
+- Without \fB<<<\fP, the wave targets the local machine.
 
-Chaque ligne physique non vide et non commentée représente une vague.
+Each non-empty, non-comment physical line represents a wave.
 
-@section exit_status CODES DE SORTIE
+@section configuration TARGET CONFIGURATION
 
-- B0P : plan valide.
-- B1P : erreur de syntaxe ou de validation structurelle.
-- B2P : erreur d'utilisation ou erreur de lecture du fichier.
+Pulse target groups are declared in a configuration file:
 
-@section examples EXEMPLES
+@code
+[group production]
+targets = web1, web2
+@endcode
 
-Vérifier un plan :
+A plan references this group with \fB@production\fP after the target operator.
+The target configuration parser and resolver are available as a C++ library,
+but are not yet integrated into the command-line interface.
+
+@section exit_status EXIT STATUS
+
+- \fB0\fP: the plan is valid.
+- \fB1\fP: a syntax or structural validation error occurred.
+- \fB2\fP: a usage or file input error occurred.
+
+@section examples EXAMPLES
+
+Check a plan:
 
 @code
 pulse check deploy.pulse
@@ -42,10 +54,10 @@ pulse check deploy.pulse
 
 @section limitations LIMITATIONS
 
-L'exécution des plans, la résolution des alias SSH et la résolution des groupes
-ne sont pas encore implémentées.
+Plan execution, SSH configuration lookup, DNS resolution, and remote connections
+are not implemented.
 
-@section see_also VOIR AUSSI
+@section see_also SEE ALSO
 
-Bssh_configP(5), BshP(1)
+\fBssh_config\fP(5), \fBssh\fP(1)
 */
