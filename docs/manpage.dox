@@ -1,0 +1,51 @@
+/**
+@page pulse pulse
+@brief Vérifier un plan Pulse
+
+@section synopsis SYNOPSIS
+
+Bpulse checkP IFILE.pulseP
+
+@section description DESCRIPTION
+
+Bpulse checkP lit un fichier de plan Pulse, analyse sa syntaxe et vérifie
+la cohérence structurelle du plan. La commande affiche un résumé du nombre
+de vagues, de séquences et de commandes.
+
+Cette commande est strictement non-exécutante : aucune commande du plan
+n'est lancée et aucune connexion distante n'est ouverte.
+
+@section syntax SYNTAXE
+
+Les opérateurs disponibles dans un fichier de plan sont :
+
+- B++P : enchaîne les commandes dans une même séquence.
+- B//P : démarre une séquence parallèle dans la même vague.
+- B<<<P : affecte les cibles à toute la vague.
+- Sans B<<<P, la vague cible la machine locale.
+
+Chaque ligne physique non vide et non commentée représente une vague.
+
+@section exit_status CODES DE SORTIE
+
+- B0P : plan valide.
+- B1P : erreur de syntaxe ou de validation structurelle.
+- B2P : erreur d'utilisation ou erreur de lecture du fichier.
+
+@section examples EXEMPLES
+
+Vérifier un plan :
+
+@code
+pulse check deploy.pulse
+@endcode
+
+@section limitations LIMITATIONS
+
+L'exécution des plans, la résolution des alias SSH et la résolution des groupes
+ne sont pas encore implémentées.
+
+@section see_also VOIR AUSSI
+
+Bssh_configP(5), BshP(1)
+*/
