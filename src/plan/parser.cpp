@@ -210,11 +210,14 @@ void parse_targets(const Token& token, Wave& wave,
         const std::size_t comma = token.text.find(',', begin);
         const std::size_t end = comma == std::string::npos
                                     ? token.text.size() : comma;
-        const std::string target =
-            trim(std::string_view(token.text).substr(begin, end - begin));
+        const std::string_view raw_target =
+            std::string_view(token.text).substr(begin, end - begin);
+        std::size_t leading = 0;
+        while (leading < raw_target.size() && is_space(raw_target[leading])) ++leading;
+        const std::string target = trim(raw_target);
 
         const SourceLocation target_location{
-            token.location.line, token.location.column + begin};
+            token.location.line, token.location.column + begin + leading};
         if (!valid_target(target)) {
             add_error(errors, target_location,
                       "invalid or empty machine target in target list");
